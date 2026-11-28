@@ -102,7 +102,11 @@ export async function generateMetadata({
     description:
       plainText(doc.description) ??
       `Order ${doc.name} from Pacific Surfaces. Choose colour, dimensions and finish.`,
-    alternates: { canonical: `/shop/${slug}` },
+    // The colour's own page, /products/<slug>, is the one for search: this
+    // order page repeats its name, pictures and text. The site audit of
+    // 2026-11-19 found these pages indexable but outside the sitemap; the
+    // canonical sends their weight to the page that is in it.
+    alternates: { canonical: `/products/${slug}` },
   };
 }
 

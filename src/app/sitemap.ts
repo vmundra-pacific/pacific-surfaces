@@ -121,6 +121,13 @@ const STATIC_PAGES: { path: string; since: string; content?: ContentKey }[] = [
     since: "2026-10-18",
     content: "catalogue",
   },
+  // Left out until the site audit of 2026-11-19 found it: the route
+  // serves it (lib/collection-route QUARTZ_SERIES) and it is indexable.
+  {
+    path: "/products/quartz/solid-series",
+    since: "2026-10-18",
+    content: "catalogue",
+  },
   { path: "/spaces", since: "2026-10-18" },
   { path: "/spaces/kitchens", since: "2026-10-18" },
   { path: "/spaces/bathrooms", since: "2026-10-18" },

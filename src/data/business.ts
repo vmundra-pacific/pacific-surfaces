@@ -136,7 +136,17 @@ export function siteGraph() {
         "@type": "Organization",
         "@id": ORG_ID,
         name: "Pacific Surfaces",
-        alternateName: [ALTERNATE_NAME, "Pacific Engineered Surfaces"],
+        // The trading names, then the company's earlier names from the
+        // Our Story timeline (data/our-story MILESTONES, owner
+        // 2026-11-18), so search and answer engines tie the old names
+        // to this brand (site audit 2026-11-19: "no former names").
+        alternateName: [
+          ALTERNATE_NAME,
+          "Pacific Engineered Surfaces",
+          "Pacific Stones Pvt. Ltd.",
+          "Pacific Granites India Pvt. Ltd.",
+          "Pacific Quartz Surfaces LLP",
+        ],
         url: SITE_URL,
         logo: {
           "@type": "ImageObject",
@@ -150,6 +160,11 @@ export function siteGraph() {
         image: { "@id": LOGO_ID },
         description:
           "Engineered quartz and granite surfaces for kitchens, bathrooms and architecture, made in India and shipped to 45+ countries.",
+        // One line that tells this Pacific apart from the other companies
+        // with "Pacific" and "quartz" in their names (site audit
+        // 2026-11-19), from facts the site already states.
+        disambiguatingDescription:
+          `Indian maker of engineered quartz and granite surfaces, founded in ${FOUNDING_YEAR} as Pacific Stones Pvt. Ltd., with a Bretonstone quartz plant in ${FACTORY.locality} opened in 2023.`,
         foundingDate: FOUNDING_YEAR,
         // The factory below is a LocalBusiness, which is also a Place.
         location: { "@id": FACTORY_ID },

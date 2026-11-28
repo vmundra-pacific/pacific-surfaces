@@ -160,9 +160,12 @@ export function QuartzHeroVideo(props: QuartzHeroVideoProps = {}) {
 
       {/* Bottom-left caption — pinned in a corner so the video
           dominates the frame visually. */}
+      {/* Slide only, no fade: the heading is the page's largest text and
+          must paint with the server HTML, not after the script loads
+          (6.2 s on a slow phone before, site audit 2026-11-19). */}
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: 12 }}
+        animate={{ y: 0 }}
         transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
         className={
           centered

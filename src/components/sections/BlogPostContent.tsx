@@ -249,9 +249,13 @@ export function BlogPostContent({ post }: { post: BlogPost }) {
       <article className="bg-[#f4efe8] mx-auto max-w-full">
         <div className="mx-auto max-w-3xl px-6 lg:px-8 py-12 lg:py-16">
           {/* Header */}
+          {/* Slide only, no fade: the title and excerpt paint with the
+              server HTML instead of waiting for the page's script (the
+              largest paint on a slow phone was 3.5 s, site audit
+              2026-11-19). */}
           <motion.header
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: 20 }}
+            animate={{ y: 0 }}
             transition={{ duration: 0.6, ease: [0.25, 0.4, 0.25, 1] }}
             className="mb-10"
           >
@@ -294,8 +298,8 @@ export function BlogPostContent({ post }: { post: BlogPost }) {
           {/* Hero Image */}
           {post.mainImage && (
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 20 }}
+              animate={{ y: 0 }}
               transition={{ duration: 0.6, delay: 0.15 }}
               className="mb-12 aspect-[16/9] rounded-none overflow-hidden bg-pacific-light"
             >
@@ -318,8 +322,8 @@ export function BlogPostContent({ post }: { post: BlogPost }) {
               this is fallback for any direct <img> in body). */}
           <motion.div
             data-article-body
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: 20 }}
+            animate={{ y: 0 }}
             transition={{ duration: 0.6, delay: 0.25 }}
             className="prose prose-lg max-w-none
             prose-headings:font-light prose-headings:tracking-tight prose-headings:text-[#112732]

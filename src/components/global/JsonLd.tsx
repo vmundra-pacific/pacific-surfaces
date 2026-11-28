@@ -25,7 +25,13 @@
 
 import { safeJsonLd } from "@/lib/escape";
 import { cmsImg } from "@/lib/media-url";
-import { LOGO_ID, LOGO_URL, ORG_ID, SITE_URL } from "@/data/business";
+import {
+  LOGO_ID,
+  LOGO_URL,
+  ORG_ID,
+  SITE_URL,
+  WEBSITE_ID,
+} from "@/data/business";
 
 /**
  * A picture's address for structured data, absolute. A CMS picture on
@@ -200,6 +206,53 @@ export function ProductSchema({
           })),
         }
       : {}),
+  };
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: safeJsonLd(json) }}
+    />
+  );
+}
+
+/**
+ * CollectionPage with an ItemList of the products the page shows, in
+ * the order shown. For series and category pages, whose grid is a list
+ * of colours (site audit, 2026-11-19: "Series and application pages
+ * carry no list markup"). Each item points at the product's own page.
+ */
+export function CollectionListSchema({
+  name,
+  url,
+  description,
+  items,
+}: {
+  name: string;
+  /** Path or absolute URL of the page. */
+  url: string;
+  description?: string;
+  /** Product names and paths (or absolute URLs). */
+  items: { name: string; url: string }[];
+}) {
+  if (!items || items.length === 0) return null;
+  const abs = (u: string) => (u.startsWith("http") ? u : `${SITE_URL}${u}`);
+  const json = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name,
+    url: abs(url),
+    ...(description ? { description } : {}),
+    isPartOf: { "@id": WEBSITE_ID },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: items.length,
+      itemListElement: items.map((it, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: it.name,
+        url: abs(it.url),
+      })),
+    },
   };
   return (
     <script

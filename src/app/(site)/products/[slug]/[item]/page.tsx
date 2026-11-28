@@ -4,7 +4,7 @@ import { PreloadImage } from "@/components/global/PreloadImage";
 import * as cms from "@/cms/read";
 import { mapSanityToCatalogue } from "@/data/sanityToSlab";
 import { CatalogueClient } from "@/components/catalogue/CatalogueClient";
-import { BreadcrumbList } from "@/components/global/JsonLd";
+import { BreadcrumbList, CollectionListSchema } from "@/components/global/JsonLd";
 import type { QuartzHeroVideoProps } from "@/components/catalogue/QuartzHeroVideo";
 import { CATEGORY_PAGES, heroPosterSrc } from "../../_lib/category";
 import { withPickedHeroVideo } from "@/lib/hero-video";
@@ -221,6 +221,14 @@ export default async function CollectionPage({ params }: Props) {
             url: `/products/${slug}/${item}`,
           },
         ]}
+      />
+      <CollectionListSchema
+        name={formatCollection(collection.name)}
+        url={`/products/${slug}/${item}`}
+        items={slabs.map((s) => ({
+          name: s.name,
+          url: `/products/${s.slug}`,
+        }))}
       />
       <CatalogueClient slabs={slabs} hero={hero} />
       {/* schema off: the category landing (/products/<slug>) already
