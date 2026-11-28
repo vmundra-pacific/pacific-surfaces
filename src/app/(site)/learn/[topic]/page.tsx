@@ -103,7 +103,7 @@ const GUIDE_UPDATED: Record<string, string> = {
   "maintenance-centrepiece-couture": "2026-09-12",
   "maintenance-exotic": "2026-09-12",
   "maintenance-vanity": "2026-09-12",
-  "warranty-quartz": "2026-10-24",
+  "warranty-quartz": "2026-11-28",
 };
 
 /**
@@ -616,19 +616,21 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
 
   // ────────────────────────────────────────────────────────────────
   // Warranty — quartz only (owner, 2026-10-24): a lifetime warranty on
-  // the Aurora, Nebula, Kosmic, Celestia, Luminara, Vision and Solid
-  // series, 10 years on Eclipse. Nothing else carries a warranty claim.
+  // the Aurora, Nebula, Kosmic, Celestia, Luminara and Solid series, 10
+  // years on Eclipse. Nothing else carries a warranty claim. Vision is
+  // Eclipse's older name, not another series (owner, 2026-11-28: 10 years
+  // for Eclipse), so it is not in the lifetime list.
   // ────────────────────────────────────────────────────────────────
   "warranty-quartz": {
     title: "Warranty · Quartz",
     eyebrow: "Coverage · Quartz",
     description:
-      "Pacific quartz residential installations are covered against manufacturing defects: a lifetime limited warranty on the Aurora, Nebula, Kosmic, Celestia, Luminara, Vision and Solid series, and a 10-year limited warranty on Eclipse.",
+      "Pacific quartz residential installations are covered against manufacturing defects: a lifetime limited warranty on the Aurora, Nebula, Kosmic, Celestia, Luminara and Solid series, and a 10-year limited warranty on Eclipse.",
     body: [
       {
         heading: "What's covered",
         content:
-          "The Pacific quartz warranty covers manufacturing defects in the slab — material flaws, structural inconsistencies, or finish issues that originate at production. On the Aurora, Nebula, Kosmic, Celestia, Luminara, Vision and Solid series, coverage applies for the full lifetime of the original residential installation; on Eclipse it runs for 10 years. Coverage is transferable to subsequent owners of the property at the time of resale. Commercial installations carry their own bespoke coverage — contact your Pacific dealer for details.",
+          "The Pacific quartz warranty covers manufacturing defects in the slab — material flaws, structural inconsistencies, or finish issues that originate at production. On the Aurora, Nebula, Kosmic, Celestia, Luminara and Solid series, coverage applies for the full lifetime of the original residential installation; on Eclipse it runs for 10 years. Coverage is transferable to subsequent owners of the property at the time of resale. Commercial installations carry their own bespoke coverage — contact your Pacific dealer for details.",
         imageLabel: "Quartz slab inspection",
       },
       {

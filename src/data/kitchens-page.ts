@@ -88,7 +88,7 @@ export const KITCHENS_PAGE = {
       label: "Warranty",
       heading: "A lifetime warranty on quartz",
       body: [
-        "Pacific quartz in the Aurora, Nebula, Kosmic, Celestia, Luminara, Vision and Solid series carries a lifetime warranty; Eclipse carries a 10-year warranty.",
+        "Pacific quartz in the Aurora, Nebula, Kosmic, Celestia, Luminara and Solid series carries a lifetime warranty; Eclipse carries a 10-year warranty.",
         "Every slab is inspected under an ISO 9001:2015 quality system before it ships.",
       ],
       image: "/projects/islands/artemis-kitchen.webp",

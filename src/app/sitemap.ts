@@ -129,7 +129,7 @@ const STATIC_PAGES: { path: string; since: string; content?: ContentKey }[] = [
     content: "catalogue",
   },
   { path: "/spaces", since: "2026-10-18" },
-  { path: "/spaces/kitchens", since: "2026-10-18" },
+  { path: "/spaces/kitchens", since: "2026-11-28" },
   { path: "/spaces/bathrooms", since: "2026-10-18" },
   {
     path: "/spaces/architecture",
@@ -169,7 +169,7 @@ const STATIC_PAGES: { path: string; since: string; content?: ContentKey }[] = [
   { path: "/learn/maintenance-centrepiece-couture", since: "2026-09-12" },
   { path: "/learn/maintenance-exotic", since: "2026-09-12" },
   { path: "/learn/maintenance-vanity", since: "2026-09-12" },
-  { path: "/learn/warranty-quartz", since: "2026-10-24" },
+  { path: "/learn/warranty-quartz", since: "2026-11-28" },
   // The applications hub; the pages under it are listed below.
   { path: "/applications", since: "2026-09-12" },
   // The store. Which products it shelves is set in data/store.ts, so
