@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import * as cms from "@/cms/read";
 import { APPLICATIONS } from "@/data/applications";
 import { VANITY_TOP_PRODUCTS } from "@/data/store";
+import { cmsImg } from "@/lib/media-url";
 
 // Apex (no www) is the canonical hostname per the Vercel domains
 // config — www 307-redirects here, so emitting apex URLs in the
@@ -214,13 +215,57 @@ function later(since: string, content?: string | null): string {
     : content;
 }
 
+/** Up to this many photographs per product page in the image sitemap
+ *  (the slab photo, then its gallery). */
+const IMAGES_PER_PRODUCT = 5;
+
+/** A picture's absolute address, escaped for XML: Next writes
+ *  <image:loc> as given, and a CMS address can carry "&". */
+function imageLoc(u: string): string {
+  const address = cmsImg(u);
+  const abs = address.startsWith("http") ? address : `${SITE_URL}${address}`;
+  return abs
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/** Product photographs by slug, from the catalogue answer the shop
+ *  already reads (it carries mainImage and gallery; the sitemap answer
+ *  does not). Site audit 2026-11-19 / re-audit 2026-11-28: "0 image
+ *  entries in 485 URLs". Soft: without it the sitemap is as before. */
+async function productImages(): Promise<Map<string, string[]>> {
+  type Row = {
+    slug: { current: string } | string | null;
+    mainImage?: string | null;
+    gallery?: (string | null)[] | null;
+  };
+  const rows = await cms.productsCatalogue<Row[]>().catch((error) => {
+    console.warn("[sitemap] product images left out:", error);
+    return [] as Row[];
+  });
+  const bySlug = new Map<string, string[]>();
+  for (const r of rows ?? []) {
+    const slug = typeof r.slug === "string" ? r.slug : r.slug?.current;
+    if (!slug) continue;
+    const urls = [r.mainImage, ...(r.gallery ?? [])].filter(
+      (u): u is string => typeof u === "string" && u.length > 0
+    );
+    const unique = [...new Set(urls)].slice(0, IMAGES_PER_PRODUCT);
+    if (unique.length) bySlug.set(slug, unique.map(imageLoc));
+  }
+  return bySlug;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Pull dynamic slugs and the content dates from Sanity in parallel.
   // The product and post lists are allowed to throw: if Sanity fails
   // during an hourly regeneration, the last good sitemap keeps being
   // served, rather than one without every product and post URL. Only
   // the dates fall back softly (to the code dates).
-  const [products, blogPosts, contentDates] = await Promise.all([
+  const [products, blogPosts, contentDates, images] = await Promise.all([
     cms.sitemapProducts<{ slug: string; updatedAt: string | null }[]>(),
     cms.sitemapPosts<{ slug: string; updatedAt: string | null }[]>(),
     cms
@@ -229,6 +274,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         cms.throwIfCmsFailure(error);
         return {};
       }),
+    productImages(),
   ]);
 
   const staticEntries: MetadataRoute.Sitemap = STATIC_PAGES.map((p) => ({
@@ -262,12 +308,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // route resolution happens in the dynamic segment. Products and posts
   // carry their own `_updatedAt`; one without is left undated rather
   // than stamped with the build time.
-  const productEntries: MetadataRoute.Sitemap = products.map((p) => ({
-    url: `${SITE_URL}/products/${p.slug}`,
-    lastModified: later(PRODUCT_PAGES_SINCE, p.updatedAt),
-    changeFrequency: "monthly",
-    priority: 0.7,
-  }));
+  const productEntries: MetadataRoute.Sitemap = products.map((p) => {
+    const photos = images.get(p.slug);
+    return {
+      url: `${SITE_URL}/products/${p.slug}`,
+      lastModified: later(PRODUCT_PAGES_SINCE, p.updatedAt),
+      changeFrequency: "monthly",
+      priority: 0.7,
+      ...(photos ? { images: photos } : {}),
+    };
+  });
 
   const blogEntries: MetadataRoute.Sitemap = blogPosts.map((b) => ({
     url: `${SITE_URL}/blog/${b.slug}`,

@@ -824,11 +824,16 @@ export function HeroScrollCanvas() {
                   // overflow-visible ensures the multi-layer
                   // drop-shadow filter renders past the text bounding
                   // box without the parent box-clipping it.
+                  // hero-headline-first: on a phone the first headline
+                  // stands in the server HTML (hero-scroll.css), not after
+                  // the script sets it and a 700 ms fade (largest paint
+                  // 7.2 s on a slow phone, re-audit 2026-11-28). Only
+                  // until the script has decided phone or not.
                   className={`absolute max-w-6xl px-8 sm:px-10 text-center transition-all duration-700 overflow-visible ${
                     visible
                       ? "opacity-100 translate-y-0"
                       : "opacity-0 translate-y-6"
-                  }`}
+                  }${i === 0 && activeHeadline === -1 && !phone ? " hero-headline-first" : ""}`}
                 >
                   {hl.kicker && (
                     <div className="mb-4 text-[10px] font-medium tracking-[0.25em] uppercase text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)]">

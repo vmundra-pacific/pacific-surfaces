@@ -282,6 +282,54 @@ function productDescription(product: ProductFacts, slug: string): string {
   return `${named} by Pacific Surfaces${from}. See its specifications, then order a sample or find a dealer.`;
 }
 
+/** Does this text name the product? Its first word ("Arena" of "Arena
+ *  3007"), or its code if it carries one, case-insensitive. */
+function namesProduct(text: string, name: string): boolean {
+  // Letters and digits only, so "Tiger’s" and "Tiger's" match.
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "");
+  const lower = norm(text);
+  const words = norm(name).split(/\s+/).filter(Boolean);
+  const code = words.find((w) => /^\d{3,}$/.test(w));
+  return (
+    (words[0] !== undefined && lower.includes(words[0])) ||
+    (code !== undefined && lower.includes(code))
+  );
+}
+
+/** The SEO title and description typed in the CMS, where they can stand.
+ *  Re-audit 2026-11-28: 189 titles over 60 characters (mostly typed
+ *  product titles), 239 descriptions over 160, and Arena (3007) carrying
+ *  Antonio (3006)'s title and description. So: a title that does not
+ *  name this product drops both fields (they were copied from another);
+ *  a title over 60 loses its last " | " or " — " part if that brings it
+ *  within 60, else gives way to the built title; a description over 160
+ *  is cut at a word near 155. null means "use the built one". */
+function productSeo(product: {
+  name: string;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+}): { title: string | null; description: string | null } {
+  const typedTitle = product.seoTitle?.trim() || null;
+  const typedDescription = product.seoDescription?.trim() || null;
+  if (typedTitle && !namesProduct(typedTitle, product.name)) {
+    return { title: null, description: null };
+  }
+  let title: string | null = typedTitle;
+  if (title && title.length > 60) {
+    // Drop trailing " | " parts ("| Kosmic Collection | Pacific
+    // Surfaces") until it fits; the first part always stays.
+    const parts = title.split(/\s+\|\s+/);
+    while (parts.length > 1 && parts.join(" | ").length > 60) parts.pop();
+    const cut = parts.join(" | ");
+    title = cut.length <= 60 && namesProduct(cut, product.name) ? cut : null;
+  }
+  const description =
+    typedDescription && typedDescription.length > 160
+      ? clipAtWord(typedDescription, 155)
+      : typedDescription;
+  return { title, description };
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
@@ -307,9 +355,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // Product detail branch.
   const product = await getProduct(slug);
   if (!product) return { title: "Product Not Found" };
+  const seo = productSeo(product);
   return {
-    title: product.seoTitle || productTitle(product, slug),
-    description: product.seoDescription || productDescription(product, slug),
+    title: seo.title ?? productTitle(product, slug),
+    description: seo.description ?? productDescription(product, slug),
     keywords: product.seoKeywords,
     alternates: { canonical: `/products/${slug}` },
   };

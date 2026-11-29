@@ -42,6 +42,14 @@
   .hero-stage {
     touch-action: pan-y;
   }
+  /* The first headline, shown from the first paint rather than after
+     the script (the component drops this class once it has decided). */
+  .hero-headline-first {
+    opacity: 1 !important;
+    translate: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
