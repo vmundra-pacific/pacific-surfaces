@@ -100,6 +100,8 @@ const PRODUCTS_CATEGORIES: MegaCategory[] = [
     name: "Eclipse",
     tagline: "Inlayered design quartz",
     coloursHref: "/products/quartz/chromia",
+    // The guides moved from /learn/*-vision to /learn/*-eclipse (2026-11-29).
+    whatIsSlug: "eclipse",
     imageUrl: "/images/products/vision.png",
     brandedImageUrl: "/images/products/branded/vision.png",
   },

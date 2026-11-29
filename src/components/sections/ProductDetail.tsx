@@ -550,12 +550,27 @@ export function ProductDetail({ product }: { product: Product }) {
   // and the decode call simply warms the cache so first paint after
   // hover is instant. (Previously gated a `zoomReady` flag that
   // nothing rendered against — removed in the cleanup pass.)
+  // A magnifier only where there is a mouse and room for it — the same
+  // query as the page's zoom preload. Phones downloaded the full-size
+  // slab (456 KB at 3840 px) at high priority from the server HTML,
+  // ahead of the photo they actually see (site audit 2026-11-29: product
+  // page largest paint 3.2-3.4 s on a slow phone). Off until mounted, so
+  // the server HTML carries no zoom image.
+  const [canZoom, setCanZoom] = useState(false);
   useEffect(() => {
-    if (!zoomSrc) return;
+    const mq = window.matchMedia("(hover: hover) and (min-width: 1024px)");
+    const update = () => setCanZoom(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!zoomSrc || !canZoom) return;
     const img = new window.Image();
     img.src = zoomSrc;
     img.decode().catch(() => {});
-  }, [zoomSrc]);
+  }, [zoomSrc, canZoom]);
 
   // Compare mode — handled by CompareSliderSection at bottom of page
 
@@ -1028,7 +1043,7 @@ export function ProductDetail({ product }: { product: Product }) {
                 <img> rather than animating `backgroundPosition`.
                 Slab-only — snap-back in onMouseEnter ensures the
                 slab is selected the instant the user hovers. */}
-            {isSlabSelected && selectedImage && (
+            {canZoom && isSlabSelected && selectedImage && (
               <div
                 aria-hidden={!zoomActive}
                 className={cn(

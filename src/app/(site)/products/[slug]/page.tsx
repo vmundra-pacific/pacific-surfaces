@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { PreloadImage } from "@/components/global/PreloadImage";
 import * as cms from "@/cms/read";
 import { ProductDetail } from "@/components/sections/ProductDetail";
 import { CatalogueClient } from "@/components/catalogue/CatalogueClient";
-import {
-  LearnAboutCategory,
-  type LearnLink,
-} from "@/components/sections/LearnAboutCategory";
+import { LearnAboutCategory } from "@/components/sections/LearnAboutCategory";
+import { LEARN_LINKS_BY_CATEGORY } from "@/data/learn-links";
+import { CATEGORY_COPY } from "@/data/category-copy";
 import { FAQ } from "@/components/sections/FAQ";
 import { getFaqs, type FaqPageKey } from "@/lib/faqs";
 import { zoomImageUrl } from "@/lib/zoom-image";
@@ -53,118 +52,6 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-// Learn-block configuration per category slug. The "About <Cat>"
-// section on each category page (between catalogue and FAQ) renders
-// these as link cards. Only quartz carries a warranty (lifetime on the
-// quartz series, 10 years on Eclipse), so only that slug has a third
-// Warranty link.
-const LEARN_LINKS_BY_CATEGORY: Record<string, LearnLink[]> = {
-  quartz: [
-    {
-      label: "What is Quartz?",
-      href: "/learn/what-is-quartz",
-      description:
-        "Material 101 — engineered quartz composition, manufacturing, performance, and where Pacific quartz lives.",
-    },
-    {
-      label: "Maintenance",
-      href: "/learn/maintenance-quartz",
-      description:
-        "Daily care, what to avoid, spills, and long-term upkeep for Pacific Quartz.",
-    },
-    {
-      label: "Warranty",
-      href: "/learn/warranty-quartz",
-      description:
-        "Lifetime limited warranty on Pacific quartz residential installations, 10 years on Eclipse: what's covered and how to register.",
-    },
-  ],
-  granites: [
-    {
-      label: "What is Granite?",
-      href: "/learn/what-is-granites",
-      description:
-        "Geological origin, quarrying, finishing, and where Pacific granite shines in residential and commercial projects.",
-    },
-    {
-      label: "Maintenance",
-      href: "/learn/maintenance-granites",
-      description:
-        "Daily care, sealing, heat and impact, and spill response for natural granite.",
-    },
-  ],
-  "semi-precious": [
-    {
-      label: "What is Semi-Precious Stones?",
-      href: "/learn/what-is-semi-precious",
-      description:
-        "Composition, hand-laid craft, and where Pacific semi-precious surfaces work best.",
-    },
-    {
-      label: "Maintenance",
-      href: "/learn/maintenance-semi-precious",
-      description:
-        "Gentle daily care, what to avoid, and where these surfaces work best.",
-    },
-  ],
-  "facades-and-finishes": [
-    {
-      label: "What are Beyond Stone?",
-      href: "/learn/what-is-facades-and-finishes",
-      description:
-        "The product range, architectural use, and specification of Pacific large-format facade surfaces.",
-    },
-    {
-      label: "Maintenance",
-      href: "/learn/maintenance-facades-and-finishes",
-      description:
-        "Care for polished, honed, leathered, brushed, and flamed surfaces — plus exterior considerations.",
-    },
-  ],
-  "centrepiece-couture": [
-    {
-      label: "What is Centrepiece Couture?",
-      href: "/learn/what-is-centrepiece-couture",
-      description:
-        "Pacific's gallery-grade slab line — what makes it distinct and where it lives.",
-    },
-    {
-      label: "Maintenance",
-      href: "/learn/maintenance-centrepiece-couture",
-      description:
-        "Treat the polish carefully, trivets for hot pans, and long-term character.",
-    },
-  ],
-  exotic: [
-    {
-      label: "What is the Exotic Collection?",
-      href: "/learn/what-is-exotic",
-      description:
-        "Pacific's curated range of dramatic quartz designs — performance, specification, and where it fits.",
-    },
-    {
-      label: "Maintenance",
-      href: "/learn/maintenance-exotic",
-      description:
-        "Standard quartz care, pattern preservation, and replacement.",
-    },
-  ],
-  vanity: [
-    {
-      label: "What is Pacific Vanity?",
-      href: "/learn/what-is-vanity",
-      description:
-        "Bath-specific design, Integra sink integration, and where Pacific Vanity lives.",
-    },
-    {
-      label: "Maintenance",
-      href: "/learn/maintenance-vanity",
-      description:
-        "Daily care, personal-care product spills, and Integra sink upkeep.",
-    },
-  ],
-};
-
 // Served from the cache and rebuilt at most once a minute, so Sanity
 // edits show within 60 s (2026-10-22: with revalidate = 0 every visit
 // waited ~1.3 s for a fresh render, failing the phone Core Web Vitals).
@@ -178,7 +65,35 @@ export const revalidate = 3600;
 // identical Sanity round-trips per request. React.cache collapses
 // them into one fetch each within a single request.
 const getCategoryPage = cache((slug: string) => resolveCategoryPage(slug));
-const getProduct = cache((slug: string) => cms.product(slug));
+/** A slug as the CMS has it, for a lowercase address. Two products were
+ *  saved with capitals ("Mountain-grey", "Lumina-Cristal-P28"); the site
+ *  serves every product at a lowercase address (site audit 2026-11-29),
+ *  so an exact miss is looked up again, ignoring case, in the slug list. */
+const cmsSlugFor = cache(async (slug: string): Promise<string | null> => {
+  const rows = await cms.productSlugs<{ slug: unknown }[]>();
+  for (const row of rows ?? []) {
+    const s =
+      typeof row.slug === "string"
+        ? row.slug
+        : (row.slug as { current?: string } | null)?.current;
+    if (s && s !== slug && s.toLowerCase() === slug) return s;
+  }
+  return null;
+});
+
+const getProduct = cache(async (slug: string) => {
+  const exact = await cms.product(slug);
+  if (exact) return exact;
+  const cased = await cmsSlugFor(slug);
+  return cased ? cms.product(cased) : exact;
+});
+
+/** An address with capitals goes to its lowercase form, once. */
+function lowercaseOrRedirect(slug: string): void {
+  if (slug !== slug.toLowerCase()) {
+    permanentRedirect(`/products/${slug.toLowerCase()}`);
+  }
+}
 
 /** The product fields the metadata and the JSON-LD read. */
 interface ProductFacts {
@@ -361,6 +276,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   // Product detail branch.
+  lowercaseOrRedirect(slug);
   const product = await getProduct(slug);
   if (!product) return { title: "Product Not Found" };
   const seo = productSeo(product);
@@ -378,7 +294,10 @@ export async function generateStaticParams() {
   // come from Sanity.
   const products = await cms.productSlugs();
   const productSlugs: { slug: string }[] = products.map(
-    (p: { slug: { current: string } }) => ({ slug: p.slug.current })
+    // Lowercase, as the pages are served (see cmsSlugFor).
+    (p: { slug: { current: string } }) => ({
+      slug: p.slug.current.toLowerCase(),
+    })
   );
   const categorySlugs = Object.keys(CATEGORY_PAGES).map((slug) => ({ slug }));
   return [...categorySlugs, ...productSlugs];
@@ -436,6 +355,42 @@ export default async function ProductOrCategoryPage({ params }: Props) {
           ]}
         />
         <CatalogueClient slabs={data.slabs} hero={data.hero} />
+        {/* What the category is, where it goes and how to choose: the
+            five category pages that were only a hero and a grid (119-184
+            words, site audit 2026-11-29). Plain headed Q&As, not FAQPage
+            markup: these pages sit outside CATEGORY_FAQ_KEYS by editorial
+            choice. */}
+        {CATEGORY_COPY[slug] && (
+          <section className="bg-white px-6 py-14 md:py-16">
+            <div className="mx-auto max-w-3xl">
+              <h2 className="text-2xl font-light tracking-tight text-pacific-dark md:text-3xl">
+                {CATEGORY_COPY[slug].heading}
+              </h2>
+              <div className="mt-6 space-y-5">
+                {CATEGORY_COPY[slug].paragraphs.map((para) => (
+                  <p
+                    key={para.slice(0, 32)}
+                    className="text-base font-light leading-relaxed text-pacific-dark/75"
+                  >
+                    {para}
+                  </p>
+                ))}
+              </div>
+              <div className="mt-10 space-y-6 border-t border-pacific-dark/10 pt-8">
+                {CATEGORY_COPY[slug].qas.map((qa) => (
+                  <div key={qa.question}>
+                    <h3 className="text-base font-medium text-pacific-dark">
+                      {qa.question}
+                    </h3>
+                    <p className="mt-2 text-base font-light leading-relaxed text-pacific-dark/75">
+                      {qa.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
         {learnLinks && learnLinks.length > 0 && (
           <LearnAboutCategory
             categoryName={breadcrumbLabel}
@@ -454,6 +409,7 @@ export default async function ProductOrCategoryPage({ params }: Props) {
   }
 
   // Product detail branch — original logic unchanged.
+  lowercaseOrRedirect(slug);
   const product = await getProduct(slug);
   if (!product) notFound();
 

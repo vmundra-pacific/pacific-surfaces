@@ -157,7 +157,7 @@ const STATIC_PAGES: { path: string; since: string; content?: ContentKey }[] = [
   { path: "/learn/what-is-quartz", since: "2026-10-24" },
   { path: "/learn/what-is-granites", since: "2026-09-12" },
   { path: "/learn/what-is-semi-precious", since: "2026-09-12" },
-  { path: "/learn/what-is-vision", since: "2026-10-24" },
+  { path: "/learn/what-is-eclipse", since: "2026-11-29" },
   { path: "/learn/what-is-facades-and-finishes", since: "2026-09-12" },
   { path: "/learn/what-is-centrepiece-couture", since: "2026-09-12" },
   { path: "/learn/what-is-exotic", since: "2026-09-12" },
@@ -165,7 +165,7 @@ const STATIC_PAGES: { path: string; since: string; content?: ContentKey }[] = [
   { path: "/learn/maintenance-quartz", since: "2026-10-24" },
   { path: "/learn/maintenance-granites", since: "2026-09-12" },
   { path: "/learn/maintenance-semi-precious", since: "2026-09-12" },
-  { path: "/learn/maintenance-vision", since: "2026-09-12" },
+  { path: "/learn/maintenance-eclipse", since: "2026-11-29" },
   { path: "/learn/maintenance-facades-and-finishes", since: "2026-09-12" },
   { path: "/learn/maintenance-centrepiece-couture", since: "2026-09-12" },
   { path: "/learn/maintenance-exotic", since: "2026-09-12" },
@@ -311,7 +311,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const productEntries: MetadataRoute.Sitemap = products.map((p) => {
     const photos = images.get(p.slug);
     return {
-      url: `${SITE_URL}/products/${p.slug}`,
+      // Lowercase: two CMS slugs carry capitals; the page serves and
+      // redirects to the lowercase address (site audit 2026-11-29).
+      url: `${SITE_URL}/products/${p.slug.toLowerCase()}`,
       lastModified: later(PRODUCT_PAGES_SINCE, p.updatedAt),
       changeFrequency: "monthly",
       priority: 0.7,

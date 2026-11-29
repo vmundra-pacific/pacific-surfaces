@@ -24,6 +24,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ImageIcon, X, ZoomIn, RotateCcw } from "lucide-react";
 import {
@@ -608,6 +609,18 @@ function FinishTile({
           >
             Enquire
           </button>
+          {/* The finish's own page. Until now no page linked to it from
+              its content (site audit 2026-11-29: nine Beyond Stone
+              finishes with no inbound link). */}
+          {finish.slug && (
+            <Link
+              href={`/products/${finish.slug}`}
+              onClick={(e) => e.stopPropagation()}
+              className="rounded-full border border-white/40 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-white transition-colors hover:bg-white/10 pointer-events-auto"
+            >
+              Details
+            </Link>
+          )}
         </div>
       </motion.div>
 

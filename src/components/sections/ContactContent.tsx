@@ -832,6 +832,15 @@ export function ContactContent({ dealers = [] }: { dealers?: Dealer[] }) {
               Design, thickness, finish, quantities and delivery. One message
               reaches the right team, and we reply within 24 hours.
             </p>
+            {/* The FAQs had no link from any page's content, only the
+                footer (site audit 2026-11-29). */}
+            <p className="mt-3 max-w-lg text-sm font-light leading-relaxed opacity-75">
+              Sizes, care, heat and sealing are answered in our{" "}
+              <Link href="/faqs" className="underline underline-offset-4">
+                frequently asked questions
+              </Link>
+              .
+            </p>
 
             {formState === "sent" ? (
               <motion.div

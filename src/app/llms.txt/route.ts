@@ -140,7 +140,7 @@ const BODY = [
   link("What is quartz?", "/learn/what-is-quartz"),
   link("What is granite?", "/learn/what-is-granites"),
   link("What are semi-precious stones?", "/learn/what-is-semi-precious"),
-  link("What is Eclipse?", "/learn/what-is-vision"),
+  link("What is Eclipse?", "/learn/what-is-eclipse"),
   link("Quartz care and maintenance", "/learn/maintenance-quartz"),
   link("Granite care and maintenance", "/learn/maintenance-granites"),
   link("Quartz warranty", "/learn/warranty-quartz"),

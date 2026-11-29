@@ -62,6 +62,17 @@ const securityHeaders = [
     value: "camera=(), microphone=(), geolocation=(self), interest-cohort=()",
   },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  {
+    // Site audit 2026-11-29: no Content-Security-Policy. Only directives
+    // that cannot block the site's own scripts, styles, media or the
+    // CMS: framing by this site only (as X-Frame-Options), no <base>
+    // hijack, no plugins, and http subresources upgraded to https. A
+    // script-src allow-list needs testing against every third party
+    // first, so it is not here.
+    key: "Content-Security-Policy",
+    value:
+      "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests",
+  },
 ];
 
 const nextConfig: NextConfig = {
@@ -220,6 +231,19 @@ const nextConfig: NextConfig = {
   */
   async redirects() {
     return [
+      // The Eclipse guides were at /learn/*-vision: Vision is Eclipse's
+      // former name, not another series (owner, 2026-11-28; site audit
+      // 2026-11-29).
+      {
+        source: "/learn/what-is-vision",
+        destination: "/learn/what-is-eclipse",
+        permanent: true,
+      },
+      {
+        source: "/learn/maintenance-vision",
+        destination: "/learn/maintenance-eclipse",
+        permanent: true,
+      },
       {
         // "Vanity tops" is what people type and what gets printed on a
         // quotation, so the short URL resolves rather than 404s. The page

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import * as cms from "@/cms/read";
 import { FacadesAndFinishesContent } from "@/components/sections/FacadesAndFinishesContent";
 import { BreadcrumbList } from "@/components/global/JsonLd";
+import { LearnAboutCategory } from "@/components/sections/LearnAboutCategory";
+import { LEARN_LINKS_BY_CATEGORY } from "@/data/learn-links";
 
 export const metadata: Metadata = {
   title: "Beyond Stone: Stone Finishes & Textures | Pacific Surfaces",
@@ -72,6 +74,13 @@ export default async function FacadesAndFinishesPage() {
       <FacadesAndFinishesContent
         pageData={pageData}
         finishes={finishes ?? []}
+      />
+      {/* The Beyond Stone guides: listed for this slug in learn-links but
+          never shown, as this page is not the [slug] category route (site
+          audit 2026-11-29: both guides had no inbound content link). */}
+      <LearnAboutCategory
+        categoryName="Beyond Stone"
+        links={LEARN_LINKS_BY_CATEGORY["facades-and-finishes"] ?? []}
       />
     </>
   );

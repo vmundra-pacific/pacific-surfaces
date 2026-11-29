@@ -205,7 +205,7 @@ const STATIC: SitePage[] = [
   },
   {
     name: "What is Eclipse?",
-    href: "/learn/what-is-vision",
+    href: "/learn/what-is-eclipse",
     group: "Learn",
     keywords: "eclipse vision inlayered learn",
   },

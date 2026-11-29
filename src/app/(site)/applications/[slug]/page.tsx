@@ -90,11 +90,20 @@ export default async function ApplicationPage({
               </p>
             ))}
             <div className="flex flex-wrap gap-3 pt-2">
+              {/* The store sells vanity tops; every other application is
+                  bought through a dealer (all applications carry an seo
+                  block since 2026-11-29). */}
               <Link
-                href="/shop"
+                href={
+                  app.slug === "bathroom-vanity-tops"
+                    ? "/shop"
+                    : "/where-to-buy"
+                }
                 className="inline-flex items-center gap-2 rounded-full bg-pacific-dark px-6 py-3 text-sm font-light text-white transition-opacity hover:opacity-80"
               >
-                Shop {app.name.toLowerCase()}
+                {app.slug === "bathroom-vanity-tops"
+                  ? `Shop ${app.name.toLowerCase()}`
+                  : "Find a dealer"}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link

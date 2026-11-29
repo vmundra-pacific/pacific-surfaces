@@ -17,7 +17,7 @@ const PRODUCT_CTA: Record<string, { href: string; label: string }> = {
     href: "/products/semi-precious",
     label: "Browse Semi-Precious Stones",
   },
-  vision: { href: "/products/quartz/chromia", label: "Browse Eclipse" },
+  eclipse: { href: "/products/quartz/chromia", label: "Browse Eclipse" },
   "facades-and-finishes": {
     href: "/products/facades-and-finishes",
     label: "Browse Beyond Stone",
@@ -91,7 +91,7 @@ const GUIDE_UPDATED: Record<string, string> = {
   "what-is-quartz": "2026-10-24",
   "what-is-granites": "2026-09-12",
   "what-is-semi-precious": "2026-09-12",
-  "what-is-vision": "2026-10-24",
+  "what-is-eclipse": "2026-11-29",
   "what-is-facades-and-finishes": "2026-09-12",
   "what-is-centrepiece-couture": "2026-09-12",
   "what-is-exotic": "2026-09-12",
@@ -99,7 +99,7 @@ const GUIDE_UPDATED: Record<string, string> = {
   "maintenance-quartz": "2026-10-24",
   "maintenance-granites": "2026-09-12",
   "maintenance-semi-precious": "2026-09-12",
-  "maintenance-vision": "2026-09-12",
+  "maintenance-eclipse": "2026-11-29",
   "maintenance-facades-and-finishes": "2026-09-12",
   "maintenance-centrepiece-couture": "2026-09-12",
   "maintenance-exotic": "2026-09-12",
@@ -250,7 +250,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     ],
   },
 
-  "what-is-vision": {
+  // At /learn/what-is-vision until 2026-11-29: Vision is Eclipse's former
+  // name (owner, 2026-11-28). The old address 308-redirects here.
+  "what-is-eclipse": {
     title: "What is Eclipse?",
     eyebrow: "Material 101 · Eclipse",
     description:
@@ -495,7 +497,8 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     ],
   },
 
-  "maintenance-vision": {
+  // At /learn/maintenance-vision until 2026-11-29 (see what-is-eclipse).
+  "maintenance-eclipse": {
     title: "Maintenance · Eclipse",
     eyebrow: "Care & Cleaning · Eclipse",
     description:
