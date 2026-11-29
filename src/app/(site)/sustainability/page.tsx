@@ -25,7 +25,7 @@ import {
  */
 
 export const metadata: Metadata = {
-  title: "Sustainability: Solar, Wind and Ecosurfaces | Pacific Surfaces",
+  title: "Sustainability: Solar, Wind, Ecosurfaces | Pacific Surfaces",
   description:
     "A 2 MW solar installation and a wind turbine, an Environmental Product Declaration and the Ecosurfaces range: sustainability at Pacific Surfaces.",
   alternates: { canonical: "/sustainability" },

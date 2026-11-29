@@ -14,7 +14,7 @@ interface SpacePageImages {
 export const metadata: Metadata = {
   title: "Outdoor & Wet Areas — Pacific Surfaces",
   description:
-    "Pool surrounds, outdoor kitchens, terraces and wet rooms. Outdoors, Pacific Surfaces specifies natural granite and Beyond Stone; engineered quartz stays indoors.",
+    "Pool surrounds, outdoor kitchens, terraces and wet rooms: natural granite and Beyond Stone outdoors; engineered quartz stays indoors.",
   alternates: { canonical: "/spaces/outdoor" },
 };
 

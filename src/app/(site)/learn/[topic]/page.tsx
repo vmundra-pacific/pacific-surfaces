@@ -6,6 +6,7 @@ import { LearnTextSection } from "@/components/sections/LearnTextSection";
 import { BreadcrumbList } from "@/components/global/JsonLd";
 import { ORG_ID, SITE_URL, WEBSITE_ID } from "@/data/business";
 import { safeJsonLd } from "@/lib/escape";
+import { fitDescription } from "@/lib/seo-fit";
 
 // Per-product CTA destinations. Used by deriveCta() to resolve where
 // a what-is / maintenance / warranty page's "Browse" button routes.
@@ -154,6 +155,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     eyebrow: "Material 101 · Quartz",
     description:
       "Pacific quartz is a mineral-infused, low silica surface: natural quartz minerals bound with high-performance polymer resin and pigments. The result is a non-porous, low-maintenance, durable surface that ships in larger formats than natural stone allows.",
+    // Search results show about 160 characters (re-audit 2026-11-28).
+    metaDescription:
+      "Pacific quartz: a mineral-infused, low silica surface of quartz minerals, resin and pigments. Non-porous, low-maintenance, larger than natural stone.",
     body: [
       {
         heading: "Material composition",
@@ -280,6 +284,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     eyebrow: "Material 101 · Beyond Stone",
     description:
       "Beyond Stone are large-format surface panels that bring authentic stone character to walls, facades, and feature areas without the weight or thickness penalty of full slabs.",
+    // Search results show about 160 characters (re-audit 2026-11-28).
+    metaDescription:
+      "Beyond Stone: large-format panels that bring real stone character to walls, facades and feature areas, without the weight or thickness of full slabs.",
     body: [
       {
         heading: "The product range",
@@ -334,6 +341,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     eyebrow: "Material 101 · Exotic",
     description:
       "The Exotic Collection brings together our rarest surfaces — limited-run slabs hand-picked for unusual veining, tone, or movement that catalogue product can't match.",
+    // Search results show about 160 characters (re-audit 2026-11-28).
+    metaDescription:
+      "The Exotic Collection: our rarest surfaces, limited-run slabs hand-picked for unusual veining, tone or movement that catalogue products can't match.",
     body: [
       {
         heading: "What makes a slab exotic",
@@ -361,6 +371,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     eyebrow: "Material 101 · Vanity",
     description:
       "Pacific Vanity is a dedicated bathroom product line — vanity tops fabricated to integrate directly with our quartz sinks, with hand-finished edges and stain resistance built for daily use.",
+    // Search results show about 160 characters (re-audit 2026-11-28).
+    metaDescription:
+      "Pacific Vanity: bathroom vanity tops made to fit our quartz sinks, with hand-finished edges and stain resistance built for daily use.",
     body: [
       {
         heading: "Bath-specific design",
@@ -391,6 +404,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     eyebrow: "Care & Cleaning · Quartz",
     description:
       "Pacific quartz, a mineral-infused low silica surface, is engineered to be low-maintenance. Day-to-day cleaning is mild soap and water; the surface never needs sealing.",
+    // Search results show about 160 characters (re-audit 2026-11-28).
+    metaDescription:
+      "Pacific quartz, a mineral-infused, low silica surface, is built to be low-maintenance: clean it with mild soap and water; it never needs sealing.",
     body: [
       {
         heading: "Daily care",
@@ -538,6 +554,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     eyebrow: "Care & Cleaning · Centrepiece Couture",
     description:
       "Centrepiece Couture is Pacific quartz at its most expressive — care is identical to standard quartz, with extra attention to keeping the polished character intact.",
+    // Search results show about 160 characters (re-audit 2026-11-28).
+    metaDescription:
+      "Centrepiece Couture is Pacific quartz at its most expressive. Care is as for standard quartz, with extra attention to keeping the polish intact.",
     body: [
       {
         heading: "Treat the polish carefully",
@@ -626,6 +645,9 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
     eyebrow: "Coverage · Quartz",
     description:
       "Pacific quartz residential installations are covered against manufacturing defects: a lifetime limited warranty on the Aurora, Nebula, Kosmic, Celestia, Luminara and Solid series, and a 10-year limited warranty on Eclipse.",
+    // Search results show about 160 characters (re-audit 2026-11-28).
+    metaDescription:
+      "Pacific quartz in homes: a lifetime limited warranty on Aurora, Nebula, Kosmic, Celestia, Luminara and Solid; 10 years on Eclipse.",
     body: [
       {
         heading: "What's covered",
@@ -768,7 +790,7 @@ export async function generateMetadata({
   const complete = Boolean(copy.body?.length);
   return {
     title: `${copy.title} — Pacific Surfaces`,
-    description: copy.metaDescription ?? copy.description,
+    description: fitDescription(copy.metaDescription, copy.description),
     alternates: { canonical: `/learn/${topic}` },
     // Unknown topics render the "Coming soon" fallback — a soft-404.
     // Without noindex, any arbitrary /learn/<garbage> URL gets a

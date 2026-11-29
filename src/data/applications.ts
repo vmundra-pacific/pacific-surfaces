@@ -256,10 +256,9 @@ export const APPLICATIONS: Application[] = [
     collections: [C.vanity, C.quartz, C.eclipse, C.eco, C.granite],
     related: ["washbasins", "shower-walls-and-trays", "wall-cladding"],
     seo: {
-      metaTitle:
-        "Vanity Tops — Quartz Bathroom Vanity Tops & Integrated Basins | Pacific Surfaces",
+      metaTitle: "Quartz Vanity Tops & Integrated Basins | Pacific Surfaces",
       metaDescription:
-        'Quartz vanity tops made to size in 36", 48", 60" and 72" lengths, with integrated basins. Non-porous, stain-resistant, 125+ designs. Order online, no payment taken.',
+        'Quartz vanity tops made to size in 36", 48", 60" and 72" lengths, with integrated basins. Stain-resistant, 125+ designs. Order online, no payment taken.',
       intro: [
         "A vanity top is the hardest-working surface in an Indian bathroom. It meets water every morning, then soap, toothpaste, hair oil, cosmetics and hard-water salts — and unlike a kitchen counter, it rarely gets wiped down after each use.",
         "Pacific vanity tops are cut from engineered quartz: non-porous, so nothing soaks in, and stain-resistant to everything a bathroom throws at them. Natural marble stains on all four of those; quartz does not. Each top is fabricated to your basin and tap layout, with the splash upstand cut from the same slab so the joint disappears.",

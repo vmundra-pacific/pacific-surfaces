@@ -15,12 +15,12 @@ import { SILLS_PAGE } from "@/data/thresholds-and-sills";
 const PATH = "/products/pacific-european-window-sill-threshold-collection";
 const COLLECTION = SILLS_PAGE.hero.title;
 const DESCRIPTION =
-  "Granite and quartz window sills, window thresholds and door thresholds, cut to size and edge-bevelled. Popular sizes, crate weights and areas, colours, finishes, packing, MOQ and HS codes.";
+  "Granite and quartz window sills and door thresholds, cut to size and edge-bevelled. Sizes, crate weights, colours, finishes, packing, MOQ and HS codes.";
 
 export const metadata: Metadata = {
-  // The collection's name less its leading "Pacific", so the search
-  // result fits without cutting the brand; the page's H1 is unchanged.
-  title: `${COLLECTION.replace(/^Pacific /, "")} | Pacific Surfaces`,
+  // Within 60 characters for search results (re-audit 2026-11-28: the
+  // collection's name made it 62); the page's H1 is unchanged.
+  title: "European Window Sills & Thresholds | Pacific Surfaces",
   description: DESCRIPTION,
   alternates: { canonical: PATH },
   // A page-level openGraph replaces the root layout's wholesale, so the

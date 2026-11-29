@@ -11,7 +11,7 @@ import { ArrowRight } from "lucide-react";
  * overlap).
  */
 export const metadata: Metadata = {
-  title: "Spaces: Kitchens, Bathrooms, Hotels & More | Pacific Surfaces",
+  title: "Spaces: Kitchens, Bathrooms & Hotels | Pacific Surfaces",
   description:
     "Where Pacific surfaces live: kitchens, bathrooms, architecture, commercial, hospitality and outdoor spaces around the world.",
   alternates: { canonical: "/spaces" },

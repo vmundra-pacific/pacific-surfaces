@@ -4,6 +4,7 @@ import * as cms from "@/cms/read";
 import { BlogPostContent } from "@/components/sections/BlogPostContent";
 import { BreadcrumbList, ArticleSchema } from "@/components/global/JsonLd";
 import { clipAtWord, plainText, type PortableBlock } from "@/lib/portable-text";
+import { fitDescription, fitTitle } from "@/lib/seo-fit";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -37,8 +38,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!post) return { title: "Post Not Found" };
 
   return {
-    title: post.seoTitle || `${post.title} — Pacific Surfaces Blog`,
-    description: post.seoDescription || post.excerpt || openingWords(post.body),
+    // Within what search results show (re-audit 2026-11-28: 28 blog
+    // titles over 60). The typed SEO title if it fits, else the post
+    // title with the shortest suffix that fits, else its first part.
+    title: fitTitle(
+      post.seoTitle,
+      `${post.title} — Pacific Surfaces Blog`,
+      `${post.title} — Pacific Surfaces`,
+      post.title
+    ),
+    description: fitDescription(
+      post.seoDescription,
+      post.excerpt,
+      openingWords(post.body)
+    ),
     alternates: { canonical: `/blog/${slug}` },
   };
 }

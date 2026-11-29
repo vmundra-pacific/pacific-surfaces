@@ -14,7 +14,7 @@ import { APPLICATIONS } from "@/data/applications";
 export const metadata: Metadata = {
   title: "Pacific Applications — Pacific Surfaces",
   description:
-    "Every surface use Pacific is specified for: countertops, islands, backsplashes, vanities, washbasins, cladding, facades, flooring, staircases, furniture, counters and more.",
+    "Every use Pacific is specified for: countertops, islands, backsplashes, vanities, basins, cladding, facades, flooring, stairs, furniture and more.",
   alternates: { canonical: "/applications" },
 };
 

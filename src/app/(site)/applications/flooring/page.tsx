@@ -15,7 +15,7 @@ import { FLOORING_PAGE } from "@/data/flooring-page";
  */
 
 export const metadata: Metadata = {
-  title: "Flooring by Pacific Surfaces — Granite Floors, Paving and Steps",
+  title: "Granite Flooring, Paving & Steps | Pacific Surfaces",
   description:
     "Granite floors, paving and steps in eight granites and six finishes, with pavers in nine formats in 3 and 5 cm. Technical data, finishes and inspiration.",
   alternates: { canonical: "/applications/flooring" },
@@ -26,9 +26,9 @@ export const revalidate = 3600;
 
 export default async function FlooringApplicationPage() {
   const rows = await cms
-    .productTiles<{ name: string; slug: string; image: string | null }[]>(
-      FLOORING_PAGE.colours.slugs
-    )
+    .productTiles<
+      { name: string; slug: string; image: string | null }[]
+    >(FLOORING_PAGE.colours.slugs)
     .catch((error) => {
       cms.throwIfCmsFailure(error);
       return [];
@@ -45,7 +45,10 @@ export default async function FlooringApplicationPage() {
         items={[
           { name: "Home", url: "/" },
           { name: "Spaces", url: "/spaces" },
-          { name: "Flooring by Pacific Surfaces", url: "/applications/flooring" },
+          {
+            name: "Flooring by Pacific Surfaces",
+            url: "/applications/flooring",
+          },
         ]}
       />
       <FaqSchema faqs={FLOORING_PAGE.faqs} />

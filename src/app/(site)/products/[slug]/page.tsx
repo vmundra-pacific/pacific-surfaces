@@ -14,6 +14,7 @@ import { getFaqs, type FaqPageKey } from "@/lib/faqs";
 import { zoomImageUrl } from "@/lib/zoom-image";
 import { collectionPath } from "@/lib/collection-route";
 import { clipAtWord, plainText, type PortableBlock } from "@/lib/portable-text";
+import { fitDescription, fitTitle } from "@/lib/seo-fit";
 import { BreadcrumbList, ProductSchema } from "@/components/global/JsonLd";
 import { formatCollection } from "@/components/catalogue/labels";
 import { REFILE } from "@/data/catalogue-refile";
@@ -343,11 +344,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // or the meta tag would carry block objects.
     const ownDescription = plainText(collection.description);
     return {
-      title: collection.seoTitle || `${label} — Pacific Surfaces`,
-      description:
-        collection.seoDescription ||
-        (ownDescription ? clipAtWord(ownDescription, 155) : null) ||
-        `Browse the ${withCollectionWord(label)} from Pacific Surfaces.`,
+      // Typed SEO fields kept within what search results show
+      // (re-audit 2026-11-28: Fab Creations' description at 173).
+      title: fitTitle(
+        collection.seoTitle,
+        `${label} — Pacific Surfaces`,
+        label
+      ),
+      description: fitDescription(
+        collection.seoDescription,
+        ownDescription,
+        `Browse the ${withCollectionWord(label)} from Pacific Surfaces.`
+      ),
       alternates: { canonical: `/products/${slug}` },
     };
   }

@@ -6,7 +6,7 @@ import { getFaqs, type FaqPageKey } from "@/lib/faqs";
 export const metadata: Metadata = {
   title: "FAQs: Quartz, Granite, Vanity and More | Pacific Surfaces",
   description:
-    "Answers to the questions we are asked most about Pacific Surfaces quartz, granite, semi-precious stones, sinks, vanities and facades: sizes, care, heat, sealing and sourcing.",
+    "Answers to the most-asked questions on Pacific quartz, granite, semi-precious stones, sinks, vanities and facades: sizes, care, heat and sealing.",
   alternates: { canonical: "/faqs" },
 };
 

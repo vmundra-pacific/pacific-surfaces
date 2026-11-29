@@ -6,7 +6,7 @@ import { freshClient } from "@/sanity/lib/client";
 import { allDealersQuery } from "@/sanity/lib/queries";
 
 export const metadata: Metadata = {
-  title: "Contact Pacific Surfaces — Sales, Samples & Project Enquiries",
+  title: "Contact Pacific Surfaces — Sales, Samples & Projects",
   description:
     "Quotes, samples and project enquiries for Pacific Surfaces. Visit the quartz factory and experience centre, Mon to Sat, 9 am to 8 pm, or call +91 98940 33566.",
   alternates: { canonical: "/contact" },
