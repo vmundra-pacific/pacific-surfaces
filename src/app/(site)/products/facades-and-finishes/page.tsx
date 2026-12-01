@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import * as cms from "@/cms/read";
-import { FacadesAndFinishesContent } from "@/components/sections/FacadesAndFinishesContent";
+import { mapSanityToCatalogue } from "@/data/sanityToSlab";
+import { ColourListingPage } from "@/components/catalogue/ColourListingPage";
 import { BreadcrumbList } from "@/components/global/JsonLd";
 import { LearnAboutCategory } from "@/components/sections/LearnAboutCategory";
 import { LEARN_LINKS_BY_CATEGORY } from "@/data/learn-links";
@@ -13,29 +14,14 @@ export const metadata: Metadata = {
 };
 
 /**
- * /products/facades-and-finishes — bespoke layout (NOT the
- * standard catalogue UI).
+ * /products/facades-and-finishes (Beyond Stone): the same colour listing
+ * as /products, scoped to the stone finishes (productType
+ * "granite-finish"). Each finish opens its own product page rather than
+ * a zoom lightbox, and there is no video hero (owner, 2026-12-01).
  *
- * Layout:
- *   1. Full-screen hero with looped video background.
- *   2. Editorial intro split.
- *   3. Grid of finish products from the "Beyond Stone"
- *      Sanity Collection. Tap → high-res lightbox with scroll-zoom.
- *
- * Editor setup checklist (one-time):
- *   1. /studio → Collections → +Add → name "Natural Stone
- *      Finishes", slug "facades-and-finishes". Publish.
- *   2. /studio → Products → +Add per finish (Polished, Honed,
- *      Leathered, …). Upload the texture as Main Image. Tag the
- *      "Beyond Stone" collection. Publish.
- *   3. (Optional) /studio → Beyond Stone Page → tweak
- *      hero / intro / grid copy. The page works with sensible
- *      defaults if this is left untouched.
- *
- * This static route takes precedence over the dynamic
- * /products/[slug] dispatcher for this exact URL — see
- * `_lib/category.ts` where the `facades-and-finishes` entry has
- * been removed.
+ * This static route takes precedence over the dynamic /products/[slug]
+ * dispatcher for this exact URL (the entry was removed from
+ * _lib/category.ts).
  */
 // Rebuilt at most once a minute, so Sanity edits show without a deploy.
 // At most once an hour since 24 Nov 2026, for fewer reads of the CMS and
@@ -44,36 +30,22 @@ export const metadata: Metadata = {
 export const revalidate = 3600;
 
 export default async function FacadesAndFinishesPage() {
-  const [pageData, finishes] = await Promise.all([
-    cms.beyondStonePage(),
-    // Pull the slug from the singleton if the editor has overridden
-    // it; default to "facades-and-finishes" otherwise.
-    (async () => {
-      // Fall back to "stone-finishes" — the existing collection in
-      // the Pacific dataset. The singleton's collectionSlug field
-      // overrides if the collection is ever renamed.
-      const slug =
-        ((await cms.beyondStoneCollectionSlug()) as string | null) ||
-        "stone-finishes";
-      return cms.beyondStoneProducts(slug);
-    })(),
-  ]);
+  const finishes = mapSanityToCatalogue(await cms.productsCatalogue()).filter(
+    (s) => s.productType === "granite-finish"
+  );
+  const crumbs = [
+    { name: "Home", url: "/" },
+    { name: "Products", url: "/products" },
+    { name: "Beyond Stone", url: "/products/facades-and-finishes" },
+  ];
 
   return (
     <>
-      <BreadcrumbList
-        items={[
-          { name: "Home", url: "/" },
-          { name: "Products", url: "/products" },
-          {
-            name: "Beyond Stone",
-            url: "/products/facades-and-finishes",
-          },
-        ]}
-      />
-      <FacadesAndFinishesContent
-        pageData={pageData}
-        finishes={finishes ?? []}
+      <BreadcrumbList items={crumbs} />
+      <ColourListingPage
+        title="Beyond Stone"
+        crumbs={crumbs}
+        slabs={finishes}
       />
       {/* The Beyond Stone guides: listed for this slug in learn-links but
           never shown, as this page is not the [slug] category route (site

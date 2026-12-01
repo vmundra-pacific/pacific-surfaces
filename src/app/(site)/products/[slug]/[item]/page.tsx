@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PreloadImage } from "@/components/global/PreloadImage";
 import * as cms from "@/cms/read";
 import { mapSanityToCatalogue } from "@/data/sanityToSlab";
-import { CatalogueClient } from "@/components/catalogue/CatalogueClient";
-import { BreadcrumbList, CollectionListSchema } from "@/components/global/JsonLd";
-import type { QuartzHeroVideoProps } from "@/components/catalogue/QuartzHeroVideo";
-import { CATEGORY_PAGES, heroPosterSrc } from "../../_lib/category";
-import { withPickedHeroVideo } from "@/lib/hero-video";
+import { ColourListingPage } from "@/components/catalogue/ColourListingPage";
+import {
+  BreadcrumbList,
+  CollectionListSchema,
+} from "@/components/global/JsonLd";
+import { CATEGORY_PAGES } from "../../_lib/category";
 import { FAQ } from "@/components/sections/FAQ";
 import { getFaqs, type FaqPageKey } from "@/lib/faqs";
 import { formatCollection } from "@/components/catalogue/labels";
@@ -38,26 +38,6 @@ const CATEGORY_PRODUCT_TYPE: Record<string, string> = {
   sinks: "quartz-sink",
 };
 
-/**
- * Per-collection hero overrides. Keyed by the [item] slug (the
- * collection slug, e.g. "chromia"). Each entry is partial — provide
- * only the fields you want to override; the rest fall through to the
- * default Quartz hero in QuartzHeroVideo.
- *
- * The video file lives in /public/videos/<file>.mp4. Use a normalised
- * lowercase-kebab filename so the URL matches across OSes.
- *
- * NOTE: this is the lightest-weight override mechanism. If/when this
- * map grows past a handful of entries, lift these fields onto the
- * Sanity collection schema (heroVideo, heroEyebrow, heroHeadline, …)
- * so editors can manage them in Studio without a code deploy.
- */
-const COLLECTION_HERO: Record<string, QuartzHeroVideoProps> = {
-  chromia: {
-    videoSrc: "/videos/vision-series.mp4",
-  },
-};
-
 /** What the fallback meta description calls a collection's material,
  *  by the [slug] (category) segment. Anything else is quartz. */
 const CATEGORY_MATERIAL: Record<string, string> = {
@@ -84,10 +64,9 @@ const CATEGORY_MATERIAL: Record<string, string> = {
  * to be perfectly category-accurate to render — convenient for
  * fallback redirects from old /collections/* links.
  *
- * Renders the SAME rich catalogue UI as /products (hero video +
- * sticky FilterBar + filterable SlabGrid) by mapping fetched
- * products through `mapSanityToCatalogue` and handing them off to
- * `CatalogueClient`. Category-aggregation (productType bleed-in)
+ * Renders the same colour listing as /products (no hero video) by
+ * mapping fetched products through `mapSanityToCatalogue` and handing
+ * them to `ColourListingPage`. Category-aggregation (productType bleed-in)
  * is handled by `catalogueProductsByCollectionOrTypeQuery`.
  */
 
@@ -160,28 +139,6 @@ export default async function CollectionPage({ params }: Props) {
   if (!collection) notFound();
 
   const slabs = mapSanityToCatalogue(products);
-  // Hero resolution, in priority order:
-  //   1. Per-collection override from COLLECTION_HERO (e.g. chromia
-  //      gets the Vision Series video).
-  //   2. Category-level hero from CATEGORY_PAGES, keyed on the [slug]
-  //      segment — so /products/granites/<anything> picks up the
-  //      Granite hero video instead of falling through to
-  //      CatalogueClient's Quartz default. This was the bug that made
-  //      every product page on the site read as quartz-themed.
-  //   3. undefined → CatalogueClient renders its built-in Quartz hero.
-  // A video picked in the CMS for this collection plays over whichever
-  // of those applies. A pick on the parent category's collection is not
-  // used here: each collection has its own.
-  const configuredHero =
-    COLLECTION_HERO[item.toLowerCase()] ??
-    CATEGORY_PAGES[slug.toLowerCase()]?.hero;
-  const hero = withPickedHeroVideo(configuredHero, collection.heroVideo);
-
-  // LCP: preload the hero's still (the video's poster) at high
-  // priority, as the category landing does. None for a hero with no
-  // still, or for CatalogueClient's built-in default.
-  const heroPoster = heroPosterSrc(hero);
-
   // Sub-collection pages reuse the parent category's FAQ. /products/
   // semi-precious/exotic-collection (etc) inherits the semi-precious
   // FAQ block. Same allowlist as the category landing in
@@ -210,7 +167,6 @@ export default async function CollectionPage({ params }: Props) {
 
   return (
     <>
-      <PreloadImage href={heroPoster} />
       <BreadcrumbList
         items={[
           { name: "Home", url: "/" },
@@ -230,7 +186,20 @@ export default async function CollectionPage({ params }: Props) {
           url: `/products/${s.slug}`,
         }))}
       />
-      <CatalogueClient slabs={slabs} hero={hero} />
+      {/* Straight onto the colours, no video hero (owner, 2026-12-01). */}
+      <ColourListingPage
+        title={formatCollection(collection.name)}
+        crumbs={[
+          { name: "Home", url: "/" },
+          { name: "Products", url: "/products" },
+          { name: parentLabel, url: `/products/${slug}` },
+          {
+            name: formatCollection(collection.name),
+            url: `/products/${slug}/${item}`,
+          },
+        ]}
+        slabs={slabs}
+      />
       {/* schema off: the category landing (/products/<slug>) already
           marks up these same questions as FAQPage, and Google wants
           repeated FAQ content marked up once. The visible FAQ stays. */}

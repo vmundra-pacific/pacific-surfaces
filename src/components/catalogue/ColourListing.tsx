@@ -158,13 +158,19 @@ function FilterBar({ api, slabs }: { api: FilterApi; slabs: Slab[] }) {
     ];
   }, [api.uniqueHues]);
 
-  const cells: { key: PanelKey; label: string; facet: FilterKey }[] = [
-    { key: "hue", label: "Hues", facet: "hues" },
-    { key: "collection", label: "Collections", facet: "collections" },
-    { key: "finish", label: "Finishes", facet: "finishes" },
-    { key: "style", label: "Styles", facet: "patterns" },
-    { key: "thickness", label: "Thicknesses", facet: "thicknesses" },
-  ];
+  type Cell = { key: PanelKey; label: string; facet: FilterKey };
+  const cells = (
+    [
+      { key: "hue", label: "Hues", facet: "hues" },
+      { key: "collection", label: "Collections", facet: "collections" },
+      { key: "finish", label: "Finishes", facet: "finishes" },
+      { key: "style", label: "Styles", facet: "patterns" },
+      { key: "thickness", label: "Thicknesses", facet: "thicknesses" },
+    ] as Cell[]
+  ).filter(
+    // A page of one collection (Exotic, Beyond Stone) has nothing to pick.
+    (c) => c.key !== "collection" || collections.length > 1
+  );
 
   /** The options for one facet: hue swatches, or a checklist. */
   function options(key: PanelKey) {
@@ -231,7 +237,12 @@ function FilterBar({ api, slabs }: { api: FilterApi; slabs: Slab[] }) {
       className="relative z-30 border-y border-[#14140f]/15 bg-white"
     >
       {/* Desktop: five filter cells and a search cell in one row. */}
-      <div className="mx-auto hidden max-w-[1600px] grid-cols-6 px-10 lg:grid">
+      <div
+        className="mx-auto hidden max-w-[1600px] px-10 lg:grid"
+        style={{
+          gridTemplateColumns: `repeat(${cells.length + 1}, minmax(0, 1fr))`,
+        }}
+      >
         {cells.map((c) => {
           const count = api.filters[c.facet].size;
           const isOpen = open === c.key;

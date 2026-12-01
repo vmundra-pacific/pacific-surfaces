@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PreloadImage } from "@/components/global/PreloadImage";
-import { CatalogueClient } from "@/components/catalogue/CatalogueClient";
-import { heroPosterSrc, resolveCategoryPage } from "../_lib/category";
+import { ColourListingPage } from "@/components/catalogue/ColourListingPage";
+import { resolveCategoryPage } from "../_lib/category";
 import { BreadcrumbList } from "@/components/global/JsonLd";
 import { clipAtWord, plainText } from "@/lib/portable-text";
 
@@ -42,12 +41,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ExoticPage() {
   const data = await resolveCategoryPage("exotic");
   if (!data) notFound();
-  // LCP: preload the hero video's poster at high priority, as the
-  // [slug] dispatcher does for every other category hero.
-  const heroPoster = heroPosterSrc(data.hero);
   return (
     <>
-      <PreloadImage href={heroPoster} />
       <BreadcrumbList
         items={[
           { name: "Home", url: "/" },
@@ -55,7 +50,16 @@ export default async function ExoticPage() {
           { name: "Exotic Collection", url: "/products/exotic" },
         ]}
       />
-      <CatalogueClient slabs={data.slabs} hero={data.hero} />
+      {/* Straight onto the colours, no video hero (owner, 2026-12-01). */}
+      <ColourListingPage
+        title="Exotic Collection"
+        crumbs={[
+          { name: "Home", url: "/" },
+          { name: "Products", url: "/products" },
+          { name: "Exotic Collection", url: "/products/exotic" },
+        ]}
+        slabs={data.slabs}
+      />
     </>
   );
 }

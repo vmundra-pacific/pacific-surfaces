@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { PreloadImage } from "@/components/global/PreloadImage";
 import * as cms from "@/cms/read";
 import { ProductDetail } from "@/components/sections/ProductDetail";
-import { CatalogueClient } from "@/components/catalogue/CatalogueClient";
+import { ColourListingPage } from "@/components/catalogue/ColourListingPage";
 import { LearnAboutCategory } from "@/components/sections/LearnAboutCategory";
 import { LEARN_LINKS_BY_CATEGORY } from "@/data/learn-links";
 import { CATEGORY_COPY } from "@/data/category-copy";
@@ -20,7 +20,6 @@ import { REFILE } from "@/data/catalogue-refile";
 import { isOfferedThickness, normalizeThickness } from "@/data/sanityToSlab";
 import {
   CATEGORY_PAGES,
-  heroPosterSrc,
   isCategorySlug,
   resolveCategoryPage,
 } from "../_lib/category";
@@ -311,12 +310,6 @@ export default async function ProductOrCategoryPage({ params }: Props) {
     const data = await getCategoryPage(slug);
     if (!data) notFound();
 
-    // LCP: the hero's still — the poster of a video hero, or the
-    // image of a posterOnly one (Ecosurfaces / Vanity) — is the first
-    // large paint, so emit a high-priority <link rel="preload"
-    // as="image"> for it during SSR, same pattern as the PDP slab
-    // preload below. Heroes with no still (posterSrc "") get none.
-    const heroPoster = heroPosterSrc(data.hero);
     // Map known category slugs to FAQ page keys. If a category
     // doesn't have FAQs yet we just don't render the section. We
     // use a Set<string> for the lookup so the typecheck doesn't
@@ -344,17 +337,20 @@ export default async function ProductOrCategoryPage({ params }: Props) {
     const faqs = faqKey ? await getFaqs(faqKey) : [];
     const breadcrumbLabel = data.config.displayName ?? data.collection.name;
     const learnLinks = LEARN_LINKS_BY_CATEGORY[slug];
+    const crumbs = [
+      { name: "Home", url: "/" },
+      { name: "Products", url: "/products" },
+      { name: breadcrumbLabel, url: `/products/${slug}` },
+    ];
     return (
       <>
-        <PreloadImage href={heroPoster} />
-        <BreadcrumbList
-          items={[
-            { name: "Home", url: "/" },
-            { name: "Products", url: "/products" },
-            { name: breadcrumbLabel, url: `/products/${slug}` },
-          ]}
+        <BreadcrumbList items={crumbs} />
+        {/* Straight onto the colours, no video hero (owner, 2026-12-01). */}
+        <ColourListingPage
+          title={breadcrumbLabel}
+          crumbs={crumbs}
+          slabs={data.slabs}
         />
-        <CatalogueClient slabs={data.slabs} hero={data.hero} />
         {/* What the category is, where it goes and how to choose: the
             five category pages that were only a hero and a grid (119-184
             words, site audit 2026-11-29). Plain headed Q&As, not FAQPage

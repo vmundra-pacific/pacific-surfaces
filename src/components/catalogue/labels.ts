@@ -145,5 +145,22 @@ export function groupByProductType(slabs: Slab[]): GroupedSection[] {
  * flattened into one list in section order.
  */
 export function listedSlabs(slabs: Slab[]): Slab[] {
-  return groupByProductType(slabs).flatMap((section) => section.slabs);
+  return groupByProductType(slabs)
+    .flatMap((section) => section.slabs)
+    .filter((s) => !NOT_ON_COLOUR_LISTING.has(s.collection));
 }
+
+/**
+ * Collections left off the /products colour listing (owner, 2026-12-01):
+ * finishes, pieces and stones that have their own pages rather than being
+ * slab colours. Matched on the collection name as the CMS stores it.
+ */
+export const NOT_ON_COLOUR_LISTING: Set<string> = new Set([
+  "Stone Finishes", // shown as Beyond Stone
+  "Fab Creations",
+  "Centrepiece Couture",
+  "Integra",
+  "Semi Precious Stones",
+  "Semi-Precious Stones",
+  "Vanity",
+]);
