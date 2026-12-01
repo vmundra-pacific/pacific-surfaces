@@ -261,6 +261,15 @@ export function WhereToBuy({
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
   /** The query that answer is for, so a search is never asked twice. */
   const answered = useRef<string | null>(null);
+  // Outcomes already fetched this visit, by query, so flicking between the
+  // outlet-type tabs does not ask the server (or spend its rate limit) again.
+  const outcomes = useRef(new Map<string, SearchOutcome>());
+  // The type tab the outcome on screen was fetched for: a failed refinement
+  // goes back to it, so the tabs and the heading never describe results
+  // other than the ones shown.
+  const shownOverride = useRef<DealerType[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   // Committed answers, and the form's draft of them.
   const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
   const [draft, setDraft] = useState<Answers>(NO_ANSWERS);
@@ -341,7 +350,9 @@ export function WhereToBuy({
     const t = (p.get("type") ?? "")
       .split(",")
       .filter((x): x is DealerType => TYPE_ORDER.some((o) => o.value === x));
-    if (t.length) setTypeOverride(t);
+    // One outlet type at a time (the tabs are single-choice); older links
+    // with several keep the first.
+    if (t.length) setTypeOverride([t[0]]);
     if (p.get("view") === "map") setView("map");
     setReady(true);
   }, [startUnlocked]);
@@ -383,8 +394,22 @@ export function WhereToBuy({
       slabs: false,
     });
     const key = JSON.stringify(q);
-    if (key === answered.current) return;
+    if (key === answered.current) {
+      setSearching(false);
+      return;
+    }
+    const cached = outcomes.current.get(key);
+    if (cached) {
+      answered.current = key;
+      shownOverride.current = typeOverride;
+      setOutcome(cached);
+      setSearchError(null);
+      setSearching(false);
+      return;
+    }
     const ctrl = new AbortController();
+    setSearching(true);
+    setSearchError(null);
     fetchOutcome(q, ctrl.signal)
       .then((o) => {
         if (o === "locked") {
@@ -393,13 +418,19 @@ export function WhereToBuy({
           answered.current = null;
           return;
         }
+        outcomes.current.set(key, o);
         answered.current = key;
+        shownOverride.current = typeOverride;
         setOutcome(o);
       })
       .catch((err) => {
         if (ctrl.signal.aborted) return;
-        setFormError((err as Error).message);
-        setBadField(null);
+        setSearchError((err as Error).message);
+        // Back to the tab whose results are still on screen.
+        setTypeOverride(shownOverride.current);
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setSearching(false);
       });
     return () => ctrl.abort();
   }, [unlocked, answers, typeOverride]);
@@ -552,6 +583,9 @@ export function WhereToBuy({
       // The lead answers with the first search; the cookie it set covers
       // the searches after it.
       answered.current = JSON.stringify(queryOf(a, NO_REFINEMENTS));
+      shownOverride.current = null;
+      if (j.outcome)
+        outcomes.current.set(answered.current, j.outcome as SearchOutcome);
       setOutcome((j.outcome as SearchOutcome | undefined) ?? null);
       setUnlocked(true);
       setStep("answers");
@@ -633,6 +667,8 @@ export function WhereToBuy({
           "We don't recognise that. Try a 6-digit PIN code such as 560102, or an area such as HSR Layout."
         );
       answered.current = JSON.stringify(q);
+      shownOverride.current = null;
+      outcomes.current.set(answered.current, o);
       setOutcome(o);
       show(a);
     } catch (err) {
@@ -941,8 +977,8 @@ export function WhereToBuy({
                 Find Pacific Surfaces near you
               </h1>
               <p className="mx-auto mt-4 max-w-md text-[15px] font-light leading-snug sm:text-base">
-                Dealers, distributors and kitchen and interior studios where you
-                can see and buy Pacific quartz and granite, across India.
+                Dealers, distributors and interior studios where you can see and
+                buy Pacific quartz and granite, across India.
               </p>
             </div>
 
@@ -1392,37 +1428,40 @@ export function WhereToBuy({
                 role="group"
                 aria-label="Type of outlet"
               >
+                {/* One choice at a time, like tabs: "All" is the outlets
+                    suggested for the visitor, a type shows only that type,
+                    and picking the open tab again goes back to All. (As
+                    multi-select toggles they read as selecting several, or
+                    deselecting by themselves: owner, 2026-12-01.) */}
+                <Chip
+                  on={!typeOverride}
+                  disabled={searching}
+                  onClick={() => setTypeOverride(null)}
+                >
+                  All
+                </Chip>
                 {TYPE_ORDER.map((t) => {
+                  const on =
+                    typeOverride?.length === 1 && typeOverride[0] === t.value;
                   const has = !!outcome?.available.includes(t.value);
-                  const on = types.includes(t.value);
                   if (!has && !on) return null;
                   return (
                     <Chip
                       key={t.value}
                       on={on}
-                      onClick={() => {
-                        const next = on
-                          ? types.filter((x) => x !== t.value)
-                          : [...types, t.value];
-                        setTypeOverride(next.length ? next : null);
-                      }}
+                      disabled={searching}
+                      onClick={() => setTypeOverride(on ? null : [t.value])}
                     >
                       {t.plural}
                     </Chip>
                   );
                 })}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {typeOverride && (
-                  <button
-                    type="button"
-                    onClick={() => setTypeOverride(null)}
-                    className="inline-flex h-10 items-center px-2 text-[12px] uppercase tracking-[0.12em] underline underline-offset-4"
-                  >
-                    {answers.all ? "Clear" : "Back to suggested"}
-                  </button>
-                )}
-              </div>
+              {searchError && (
+                <p role="alert" className="text-[13px]" style={{ color: INK }}>
+                  {searchError}
+                </p>
+              )}
             </div>
 
             {/* Results line, and the List / Map toggle on phones */}
@@ -1595,16 +1634,19 @@ export function WhereToBuy({
 function Chip({
   on,
   onClick,
+  disabled,
   children,
 }: {
   on: boolean;
   onClick: () => void;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={on}
       data-over-media={on ? "" : undefined}
       style={
@@ -1612,7 +1654,7 @@ function Chip({
           ? { background: INK, color: "#ffffff", borderColor: INK }
           : { color: INK }
       }
-      className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap border border-[#14140f]/20 px-4 text-[12px] uppercase tracking-[0.12em] transition-colors hover:border-[#14140f]"
+      className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap border border-[#14140f]/20 px-4 text-[12px] uppercase tracking-[0.12em] transition-colors hover:border-[#14140f] disabled:cursor-wait disabled:opacity-60"
     >
       {children}
     </button>

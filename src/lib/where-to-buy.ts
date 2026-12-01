@@ -16,11 +16,8 @@
  */
 import placeData from "@/data/india-places.json";
 
-export type DealerType =
-  | "dealer"
-  | "distributor"
-  | "kitchen-studio"
-  | "interior-studio";
+/** Kitchen studios were taken off the website (owner, 2026-12-01). */
+export type DealerType = "dealer" | "distributor" | "interior-studio";
 
 export interface Dealer {
   id: string;
@@ -85,11 +82,6 @@ export const TYPE_ORDER: {
 }[] = [
   { value: "dealer", label: "Dealer", plural: "Dealers" },
   { value: "distributor", label: "Distributor", plural: "Distributors" },
-  {
-    value: "kitchen-studio",
-    label: "Kitchen studio",
-    plural: "Kitchen studios",
-  },
   {
     value: "interior-studio",
     label: "Interior studio",
@@ -431,14 +423,14 @@ export const AUDIENCES: {
     value: "homeowner",
     label: "Homeowner",
     plural: "homeowners",
-    types: ["dealer", "kitchen-studio", "interior-studio"],
+    types: ["dealer", "interior-studio"],
     needsDisplay: true,
   },
   {
     value: "designer",
     label: "Architect or interior designer",
     plural: "architects and designers",
-    types: ["dealer", "kitchen-studio", "interior-studio", "distributor"],
+    types: ["dealer", "interior-studio", "distributor"],
     needsDisplay: false,
   },
   {
@@ -519,9 +511,7 @@ export function typesFor(
   const a = audienceOf(who)!;
   const i = interest ? interestOf(interest) : null;
   if (!i || i.studios) return a.types;
-  const narrowed = a.types.filter(
-    (t) => t !== "kitchen-studio" && t !== "interior-studio"
-  );
+  const narrowed = a.types.filter((t) => t !== "interior-studio");
   return narrowed.length ? narrowed : a.types;
 }
 
@@ -668,8 +658,12 @@ export function searchOutlets(
     more: matches.length > MAX_SHOWN,
     outsidePin,
     unknown,
+    // As a type tab would search it (a chosen type drops the display
+    // filter), so the tabs on offer do not change as the visitor picks one.
     available: TYPE_ORDER.map((t) => t.value).filter(
-      (t) => matching(ranked, { types: [t], ...filters }).length > 0
+      (t) =>
+        matching(ranked, { types: [t], ...filters, needsDisplay: false })
+          .length > 0
     ),
   };
 }

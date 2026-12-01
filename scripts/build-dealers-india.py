@@ -172,6 +172,15 @@ EXCLUDE_NAMES = {
     "Veterans Interiors (Sarjapur Road)": "sheet flags it as probably the same outlet as 'Veterans Kitchen' (HSR, Sarjapur-Marathahalli Rd); merged into it",
 }
 
+# Taken off the website by the owner (2026-12-01), whichever tab lists them:
+# all kitchen studios, and these outlets by name (matched squashed, as a
+# prefix, so "Shree Ishta Hardware (Hafele)" is caught).
+EXCLUDE_KINDS = {"kitchen-studio": "kitchen studios are off the website (owner, 2026-12-01)"}
+EXCLUDE_AFTER_MERGE = {
+    "shreeishtahardware": "removed from the website (owner, 2026-12-01)",
+    "swastikmarble": "removed from the website (owner, 2026-12-01)",
+}
+
 # Public phone carried from an excluded duplicate onto the row kept.
 MERGE_PHONE_FROM = {"RISE | Valcucine | Rimadesio": "Valcucine"}
 
@@ -1124,6 +1133,14 @@ def main() -> None:
     for key in order:
         r = merged[key]
         name, city = r["name"], r["city"]
+        if r["kind"] in EXCLUDE_KINDS:
+            excluded.append((name, "/".join(r["tabs"]), EXCLUDE_KINDS[r["kind"]]))
+            continue
+        gone = next((why for k, why in EXCLUDE_AFTER_MERGE.items()
+                     if squash(NAME_FIXES.get(name, name)).startswith(k)), None)
+        if gone:
+            excluded.append((name, "/".join(r["tabs"]), gone))
+            continue
         state = CITIES[city][0]
         reach = CITIES[city][2]
         c0 = centre(city)

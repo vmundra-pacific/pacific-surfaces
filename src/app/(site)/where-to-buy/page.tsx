@@ -20,7 +20,7 @@ import { ACCESS_COOKIE, hasAccess } from "@/lib/where-to-buy-access";
 
 const TITLE = "Where to Buy Pacific Surfaces — Dealers in India";
 const DESCRIPTION =
-  "Find Pacific Surfaces dealers, distributors and kitchen and interior studios across India by city, area and PIN code, with directions and what is on display.";
+  "Find Pacific Surfaces dealers, distributors and interior studios across India by city, area and PIN code, with directions and what is on display.";
 
 export const metadata: Metadata = {
   title: TITLE,
