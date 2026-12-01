@@ -31,7 +31,7 @@ export default function SiteError({
   }, [error]);
 
   return (
-    <section className="relative bg-pacific-dark pt-20">
+    <section className="relative bg-pacific-dark pt-20" data-header-light>
       {/* Grain texture — required on dark sections. */}
       <div
         className="absolute inset-0 opacity-[0.03] pointer-events-none"
@@ -51,9 +51,9 @@ export default function SiteError({
           </h1>
 
           <p className="text-base font-light text-pacific-mid leading-relaxed mb-12 max-w-xl">
-            An unexpected error interrupted this page. Trying again will
-            usually resolve it. If it keeps happening, our team is reachable
-            and happy to help.
+            An unexpected error interrupted this page. Trying again will usually
+            resolve it. If it keeps happening, our team is reachable and happy
+            to help.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4">

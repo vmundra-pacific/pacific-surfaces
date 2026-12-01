@@ -721,6 +721,9 @@ export function ProductDetail({ product }: { product: Product }) {
           sectionRefs.current["sec-gallery"] = el;
         }}
         className="relative bg-pacific-dark pt-20"
+        // The 80px above the gallery reads white under the current skin,
+        // so the header starts solid rather than as white type on white.
+        data-header-light
       >
         <div className="relative h-[calc(100vh-80px)]">
           {/* LEFT vertical thumbnail rail — floats over the slab.
