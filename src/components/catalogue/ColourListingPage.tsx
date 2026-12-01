@@ -17,7 +17,9 @@ export function ColourListingPage({
   title,
   crumbs,
   slabs,
-  onlyWhenPicked,
+  // Translucent repeats Kosmic and Nebula colours, so on any page that
+  // mixes it with them it waits until picked (owner, 2026-12-01).
+  onlyWhenPicked = ["Translucent"],
 }: {
   title: string;
   /** Collections held out of the grid until picked (see ColourListing). */

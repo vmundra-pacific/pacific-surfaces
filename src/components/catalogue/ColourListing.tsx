@@ -72,10 +72,12 @@ export function ColourListing({
     [allSlabs, country]
   );
   const hiddenKey = onlyWhenPicked.join("|");
-  const hidden = useMemo(
-    () => new Set(hiddenKey ? hiddenKey.split("|") : []),
-    [hiddenKey]
-  );
+  // Held back only beside other colours: a page that is nothing but a
+  // held-back collection (the Translucent category) shows it as usual.
+  const hidden = useMemo(() => {
+    const set = new Set(hiddenKey ? hiddenKey.split("|") : []);
+    return slabs.some((s) => !set.has(s.collection)) ? set : new Set<string>();
+  }, [hiddenKey, slabs]);
   // Whether a held-back collection is picked, so its colours join the list.
   const [showHidden, setShowHidden] = useState(false);
   const visible = useMemo(
