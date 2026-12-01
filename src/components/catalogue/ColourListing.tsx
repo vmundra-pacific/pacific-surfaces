@@ -284,7 +284,9 @@ function FilterBar({
   return (
     <div
       ref={barRef}
-      className="relative z-30 border-y border-[#14140f]/15 bg-white"
+      // Sticks under the fixed 80px header so the filters stay in reach
+      // all the way down the grid (owner, 2026-12-01).
+      className="sticky top-20 z-30 border-y border-[#14140f]/15 bg-white"
     >
       {/* Desktop: five filter cells and a search cell in one row. */}
       <div
