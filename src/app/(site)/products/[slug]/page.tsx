@@ -5,6 +5,7 @@ import { PreloadImage } from "@/components/global/PreloadImage";
 import * as cms from "@/cms/read";
 import { ProductDetail } from "@/components/sections/ProductDetail";
 import { ColourListingPage } from "@/components/catalogue/ColourListingPage";
+import { SILLS_CARD } from "@/data/sills-card";
 import { LearnAboutCategory } from "@/components/sections/LearnAboutCategory";
 import { LEARN_LINKS_BY_CATEGORY } from "@/data/learn-links";
 import { CATEGORY_COPY } from "@/data/category-copy";
@@ -349,7 +350,11 @@ export default async function ProductOrCategoryPage({ params }: Props) {
         <ColourListingPage
           title={breadcrumbLabel}
           crumbs={crumbs}
-          slabs={data.slabs}
+          slabs={
+            // Fab Creations also carries the window sills and thresholds,
+            // which are not CMS products (data/sills-card).
+            slug === "fab-creations" ? [...data.slabs, SILLS_CARD] : data.slabs
+          }
         />
         {/* What the category is, where it goes and how to choose: the
             five category pages that were only a hero and a grid (119-184
