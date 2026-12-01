@@ -761,6 +761,8 @@ export default function Header() {
     pathname === "/shop" ||
     // Store product pages open on a white breadcrumb and gallery too.
     pathname.startsWith("/shop/") ||
+    // The colour listing opens on a white title and filter bar.
+    pathname === "/products" ||
     pathname === "/cart" ||
     pathname === "/favorites" ||
     pathname ===

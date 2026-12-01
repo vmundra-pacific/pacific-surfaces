@@ -137,3 +137,13 @@ export function groupByProductType(slabs: Slab[]): GroupedSection[] {
     slabs: buckets.get(key)!,
   }));
 }
+
+/**
+ * The slabs the /products colour listing shows: exactly the set the old
+ * grouped page showed (groupByProductType drops the retired "luxury" and
+ * "physical" types, keeping Centrepiece Couture and Vanity under Integra),
+ * flattened into one list in section order.
+ */
+export function listedSlabs(slabs: Slab[]): Slab[] {
+  return groupByProductType(slabs).flatMap((section) => section.slabs);
+}
