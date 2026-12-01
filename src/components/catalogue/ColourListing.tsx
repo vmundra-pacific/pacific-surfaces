@@ -53,18 +53,54 @@ const SORT_LABELS: Record<SortKey, string> = {
   collection: "Collection",
 };
 
-export function ColourListing({ slabs: allSlabs }: { slabs: Slab[] }) {
+export function ColourListing({
+  slabs: allSlabs,
+  onlyWhenPicked = [],
+}: {
+  slabs: Slab[];
+  /**
+   * Collections left out of the grid until picked in the Collections
+   * filter. On /products, Translucent: each of its colours is also a
+   * Kosmic or Nebula colour, so it would show twice (owner, 2026-12-01).
+   */
+  onlyWhenPicked?: string[];
+}) {
   const country = useRegionCountry();
   const slabs = useMemo(
     () =>
       country ? allSlabs.filter((s) => shownInRegion(s, country)) : allSlabs,
     [allSlabs, country]
   );
-  const api = useFilterState(slabs);
+  const hiddenKey = onlyWhenPicked.join("|");
+  const hidden = useMemo(
+    () => new Set(hiddenKey ? hiddenKey.split("|") : []),
+    [hiddenKey]
+  );
+  // Whether a held-back collection is picked, so its colours join the list.
+  const [showHidden, setShowHidden] = useState(false);
+  const visible = useMemo(
+    () =>
+      showHidden || hidden.size === 0
+        ? slabs
+        : slabs.filter((s) => !hidden.has(s.collection)),
+    [slabs, hidden, showHidden]
+  );
+  const api = useFilterState(visible);
+  const picked = [...api.filters.collections].some((c) => hidden.has(c));
+  useEffect(() => setShowHidden(picked), [picked]);
+  // While held back, a hidden collection's option still shows its size.
+  const heldBackCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (showHidden) return counts;
+    for (const s of slabs)
+      if (hidden.has(s.collection))
+        counts.set(s.collection, (counts.get(s.collection) ?? 0) + 1);
+    return counts;
+  }, [slabs, hidden, showHidden]);
 
   return (
     <>
-      <FilterBar api={api} slabs={slabs} />
+      <FilterBar api={api} slabs={slabs} heldBackCounts={heldBackCounts} />
       <ResultsRow api={api} />
       <ActiveFilters api={api} />
       <section className="mx-auto max-w-[1600px] px-4 pb-24 pt-2 sm:px-6 lg:px-10">
@@ -98,7 +134,15 @@ export function ColourListing({ slabs: allSlabs }: { slabs: Slab[] }) {
 /* Filter bar                                                                  */
 /* -------------------------------------------------------------------------- */
 
-function FilterBar({ api, slabs }: { api: FilterApi; slabs: Slab[] }) {
+function FilterBar({
+  api,
+  slabs,
+  heldBackCounts,
+}: {
+  api: FilterApi;
+  slabs: Slab[];
+  heldBackCounts: Map<string, number>;
+}) {
   // A facet's dropdown (desktop), the whole filter sheet (below lg), or
   // nothing.
   const [open, setOpen] = useState<PanelKey | "sheet" | null>(null);
@@ -190,7 +234,13 @@ function FilterBar({ api, slabs }: { api: FilterApi; slabs: Slab[] }) {
         <CheckList
           api={api}
           facet="collections"
-          items={collections}
+          items={collections.map((c) => {
+            const held = c.values.reduce(
+              (sum, v) => sum + (heldBackCounts.get(v) ?? 0),
+              0
+            );
+            return held ? { ...c, count: held } : c;
+          })}
           onToggle={(v) => api.toggle("collections", v as Collection)}
         />
       );
@@ -477,7 +527,13 @@ function CheckList({
 }: {
   api: FilterApi;
   facet: FilterKey;
-  items: { value: string; label: string; values?: string[] }[];
+  items: {
+    value: string;
+    label: string;
+    values?: string[];
+    /** Overrides the computed count. */
+    count?: number;
+  }[];
   onToggle: (value: string) => void;
 }) {
   const selected = api.filters[facet] as Set<string>;
@@ -491,7 +547,8 @@ function CheckList({
         // countFor's value type depends on the facet; every facet is
         // keyed by plain strings underneath.
         const countFor = api.countFor as (k: FilterKey, v: string) => number;
-        const count = values.reduce((sum, v) => sum + countFor(facet, v), 0);
+        const count =
+          it.count ?? values.reduce((sum, v) => sum + countFor(facet, v), 0);
         return (
           <button
             key={it.value}

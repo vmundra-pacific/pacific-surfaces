@@ -48,6 +48,7 @@ export default async function AllProductsPage() {
           { name: "Products", url: "/products" },
         ]}
         slabs={slabs}
+        onlyWhenPicked={["Translucent"]}
       />
     </>
   );

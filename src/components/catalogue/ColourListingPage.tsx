@@ -17,8 +17,11 @@ export function ColourListingPage({
   title,
   crumbs,
   slabs,
+  onlyWhenPicked,
 }: {
   title: string;
+  /** Collections held out of the grid until picked (see ColourListing). */
+  onlyWhenPicked?: string[];
   /** Home first, this page last. The last one is not a link. */
   crumbs: { name: string; url: string }[];
   slabs: Slab[];
@@ -49,7 +52,7 @@ export function ColourListingPage({
         </h1>
       </header>
 
-      <ColourListing slabs={slabs} />
+      <ColourListing slabs={slabs} onlyWhenPicked={onlyWhenPicked} />
     </div>
   );
 }
