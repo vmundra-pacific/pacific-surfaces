@@ -1,392 +1,623 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, X } from "lucide-react";
-import {
-  AnimatedSection,
-  StaggerContainer,
-  StaggerItem,
-} from "@/components/ui/animated-section";
+import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AnimatedSection } from "@/components/ui/animated-section";
 import { MagneticButton } from "@/components/ui/magnetic-button";
 
 /**
- * InspirationGallery — client-side filterable photo grid for
- * /inspirations/inspiration-gallery.
+ * InspirationGallery: /inspirations/inspiration-gallery.
  *
- * Sections:
- *   1. Editorial hero
- *   2. Filter chips (All / Kitchens / Bathrooms / Living / Commercial / Outdoor)
- *   3. Card grid (animated filter transitions)
- *   4. Lightbox view (click to expand)
- *   5. Statement break
- *   6. Submit-your-project CTA
+ * Pacific colours shown in styled rooms, grouped by room the way a
+ * showroom catalogue is, rather than one masonry collage (owner,
+ * 2026-12-01: the old page mixed category images, several carrying a
+ * generator's watermark, into a random-looking collage).
  *
- * Project list lives inline — easy to extend or swap for a Sanity
- * fetch later. Image paths point at existing /public assets so the
- * page works out of the box; real installation photography drops in
- * by replacing the `image` field on each entry.
+ *   1. Hero
+ *   2. Room tabs (All / Kitchens / Bathrooms / Bars & hospitality)
+ *   3. One section per room: a feature frame and an even grid, every
+ *      frame the same 4:3 crop, the colour and the room captioned below
+ *   4. Lightbox at the photograph's own proportions, previous / next,
+ *      arrow keys and Esc, with a link to the colour's page
+ *   5. Next steps: samples, a showroom, the visualiser
+ *
+ * The photographs are renders from the marketing team's Applications
+ * folder (2026-12-01), each showing a named catalogue colour; plain white
+ * surfaces are left out (owner). Each colour links to its product page,
+ * checked against the live catalogue on 2026-12-01. Files live in
+ * public/images/inspirations/gallery with their smaller copies made by
+ * scripts/make-image-variants.mjs.
+ *
+ * Section sizes are chosen so the grid closes without a gap: the feature
+ * takes four cells of a three-column grid, so a section of 3, 6 or 9
+ * frames fills its rows exactly.
  */
 
-type Category =
-  | "all"
-  | "kitchens"
-  | "bathrooms"
-  | "living"
-  | "commercial"
-  | "outdoor";
+type Room = "kitchens" | "bathrooms" | "bars";
+type Filter = "all" | Room;
 
-interface Project {
+interface Frame {
   id: string;
+  room: Room;
+  /** What the photograph shows. */
   title: string;
-  category: Exclude<Category, "all">;
-  surface: string;
+  /** The catalogue colour on the surfaces. */
+  colour: string;
+  /** Its product page. */
+  href: string;
   image: string;
-  /** The file's own pixel size, so its card is sized before it loads. */
+  /** The file's own pixel size, for the lightbox. */
   width: number;
   height: number;
+  /** Where to hold the 4:3 crop on a portrait or square frame. */
+  focus?: string;
 }
 
-const PROJECTS: Project[] = [
-  // Every entry below was written after looking at the actual image
-  // file — title, surface and category match what the
-  // photograph shows, not the filename.
+const G = "/images/inspirations/gallery";
+
+const FRAMES: Frame[] = [
+  // Kitchens: the first frame of each room is its feature.
   {
-    id: "k01",
-    title: "Travertine waterfall island in a walnut kitchen",
-    category: "kitchens",
-    surface: "Quartz · Travertine",
-    image: "/images/spaces/kitchens.png",
-    width: 640,
-    height: 361,
+    id: "taj-vein-kitchen",
+    room: "kitchens",
+    title: "A floating island under arched windows",
+    colour: "Taj Vein",
+    href: "/products/taj-vein-p01",
+    image: `${G}/taj-vein-kitchen.webp`,
+    width: 1536,
+    height: 1024,
   },
   {
-    id: "b01",
-    title: "Travertine bathroom with a freestanding stone tub",
-    category: "bathrooms",
-    surface: "Quartz · Travertine Honed",
-    image: "/images/spaces/bathrooms.jpg",
-    width: 1200,
-    height: 1419,
+    id: "ashen-bloom-kitchen",
+    room: "kitchens",
+    title: "Island in a white-panelled city kitchen",
+    colour: "Ashen Bloom",
+    href: "/products/ashen-bloom-quartz",
+    image: `${G}/ashen-bloom-kitchen.webp`,
+    width: 1536,
+    height: 1024,
   },
   {
-    id: "c01",
-    title: "Textured stoneface wall above a polished counter",
-    category: "commercial",
-    surface: "Beyond Stone · Stoneface",
-    image: "/images/spaces/commercial.jpg",
-    width: 640,
-    height: 505,
+    id: "arlina-kitchen",
+    room: "kitchens",
+    title: "Lit waterfall island in a black kitchen",
+    colour: "Arlina",
+    href: "/products/arlina-p05",
+    image: `${G}/arlina-kitchen.webp`,
+    width: 1536,
+    height: 1024,
   },
   {
-    id: "a01",
-    title: "A moody stone feature wall, framed in timber",
-    category: "living",
-    surface: "Quartz · Ruskin",
-    image: "/images/spaces/architecture.png",
-    width: 476,
-    height: 640,
+    id: "cristallo-gold-kitchen",
+    room: "kitchens",
+    title: "Monolithic island in a dark timber room",
+    colour: "Cristallo Gold",
+    href: "/products/cristallo-gold",
+    image: `${G}/cristallo-gold-kitchen.webp`,
+    width: 1586,
+    height: 992,
   },
   {
-    id: "b02",
-    title: "Beige-veined marble bath with a cocoon-shaped tub",
-    category: "bathrooms",
-    surface: "Eclipse · Pietra Light",
-    image: "/images/products/quartz.jpg",
-    width: 1200,
-    height: 1500,
+    id: "stellar-fusion-kitchen",
+    room: "kitchens",
+    title: "Charcoal island beneath a sculptural pendant",
+    colour: "Stellar Fusion",
+    href: "/products/stellar-fusion",
+    image: `${G}/stellar-fusion-kitchen.webp`,
+    width: 1536,
+    height: 1024,
   },
   {
-    id: "k02",
-    title: "Backlit Cristallo island, city skyline beyond",
-    category: "kitchens",
-    surface: "Exotic · Cristallo, Backlit",
-    image: "/images/products/semi-precious.png",
-    width: 357,
-    height: 640,
+    id: "elano-kitchen",
+    room: "kitchens",
+    title: "Waterfall island against walnut joinery",
+    colour: "Elano",
+    href: "/products/elano-p03",
+    image: `${G}/elano-kitchen.webp`,
+    width: 1536,
+    height: 1024,
   },
   {
-    id: "l01",
-    title: "Pale marble fireplace wall in an open living room",
-    category: "living",
-    surface: "Eclipse · Taj Vein",
-    image: "/images/products/vision.png",
-    width: 640,
-    height: 640,
+    id: "taj-pearl-kitchen",
+    room: "kitchens",
+    title: "Warm stone kitchen with a breakfast bar",
+    colour: "Taj Pearl",
+    href: "/products/taj-pearl",
+    image: `${G}/taj-pearl-kitchen.webp`,
+    width: 1536,
+    height: 1024,
   },
   {
-    id: "k03",
-    title: "Warm-veined granite counter with a brass mixer",
-    category: "kitchens",
-    surface: "Granite · Saffron",
-    image: "/images/products/granites.png",
-    width: 640,
-    height: 321,
+    id: "dolce-vita-kitchen",
+    room: "kitchens",
+    title: "Island and splashback under a glass roof",
+    colour: "Dolce Vita",
+    href: "/products/dolce-vita",
+    image: `${G}/dolce-vita-kitchen.webp`,
+    width: 1254,
+    height: 1254,
+    focus: "50% 70%",
   },
   {
-    id: "o01",
-    title: "Dark slab cladding on a modern home at dusk",
-    category: "outdoor",
-    surface: "Beyond Stone · Carbon",
-    image: "/images/products/facades.png",
-    width: 640,
-    height: 349,
+    id: "cristallo-gold-island-detail",
+    room: "kitchens",
+    title: "A mitred island edge, up close",
+    colour: "Cristallo Gold",
+    href: "/products/cristallo-gold",
+    image: `${G}/cristallo-gold-island-detail.webp`,
+    width: 1121,
+    height: 1403,
+    focus: "50% 65%",
+  },
+
+  // Bathrooms
+  {
+    id: "cristallo-gold-bathroom",
+    room: "bathrooms",
+    title: "Book-matched walls around a floating vanity",
+    colour: "Cristallo Gold",
+    href: "/products/cristallo-gold",
+    image: `${G}/cristallo-gold-bathroom.webp`,
+    width: 1536,
+    height: 1024,
+  },
+  {
+    id: "horizon-veil-shower",
+    room: "bathrooms",
+    title: "Gold-veined walk-in shower",
+    colour: "Horizon Veil",
+    href: "/products/horizon-veil-p22",
+    image: `${G}/horizon-veil-shower.webp`,
+    width: 1536,
+    height: 1024,
+  },
+  {
+    id: "ashen-bloom-shower",
+    room: "bathrooms",
+    title: "The same shower in a softer grey",
+    colour: "Ashen Bloom",
+    href: "/products/ashen-bloom-quartz",
+    image: `${G}/ashen-bloom-shower.webp`,
+    width: 1536,
+    height: 1024,
+  },
+  {
+    id: "arya-vanity",
+    room: "bathrooms",
+    title: "Integrated basin against an oxblood wall",
+    colour: "Arya",
+    href: "/products/arya-3008",
+    image: `${G}/arya-vanity.webp`,
+    width: 1121,
+    height: 1403,
+    focus: "50% 55%",
+  },
+  {
+    id: "arya-shower",
+    room: "bathrooms",
+    title: "Full-height shower wall, matt black fittings",
+    colour: "Arya",
+    href: "/products/arya-3008",
+    image: `${G}/arya-shower.webp`,
+    width: 1121,
+    height: 1403,
+    focus: "50% 45%",
+  },
+  {
+    id: "statuario-shower",
+    room: "bathrooms",
+    title: "An arched shower opening in veined white",
+    colour: "Statuario",
+    href: "/products/statuario",
+    image: `${G}/statuario-shower.webp`,
+    width: 1254,
+    height: 1254,
+  },
+
+  // Bars and hospitality
+  {
+    id: "cappuccino-bar-wide",
+    room: "bars",
+    title: "A curved bar counter in a cocktail lounge",
+    colour: "Cappuccino",
+    href: "/products/cappuccino",
+    image: `${G}/cappuccino-bar-wide.webp`,
+    width: 1586,
+    height: 992,
+  },
+  {
+    id: "cappuccino-bar-arches",
+    room: "bars",
+    title: "Back bar with arched display niches",
+    colour: "Cappuccino",
+    href: "/products/cappuccino",
+    image: `${G}/cappuccino-bar-arches.webp`,
+    width: 1536,
+    height: 1024,
+  },
+  {
+    id: "stellar-fusion-bar",
+    room: "bars",
+    title: "Charcoal bar counter beneath lit shelving",
+    colour: "Stellar Fusion",
+    href: "/products/stellar-fusion",
+    image: `${G}/stellar-fusion-bar.webp`,
+    width: 1536,
+    height: 1024,
   },
 ];
 
-const FILTERS: { id: Category; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "kitchens", label: "Kitchens" },
-  { id: "bathrooms", label: "Bathrooms" },
-  { id: "living", label: "Living" },
-  { id: "commercial", label: "Commercial" },
-  { id: "outdoor", label: "Outdoor" },
+const ROOMS: { id: Room; label: string; intro: string }[] = [
+  {
+    id: "kitchens",
+    label: "Kitchens",
+    intro:
+      "Islands, worktops and splashbacks, from warm marble looks to charcoal and gold.",
+  },
+  {
+    id: "bathrooms",
+    label: "Bathrooms",
+    intro:
+      "Full-height shower walls, vanities and integrated basins, cut from one slab.",
+  },
+  {
+    id: "bars",
+    label: "Bars & hospitality",
+    intro: "Bar counters and back bars built to be leaned on all evening.",
+  },
 ];
+
+const count = (r: Room) => FRAMES.filter((f) => f.room === r).length;
 
 export function InspirationGallery() {
-  const [filter, setFilter] = useState<Category>("all");
-  const [lightbox, setLightbox] = useState<Project | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [open, setOpen] = useState<number | null>(null);
 
-  const filtered = useMemo(() => {
-    if (filter === "all") return PROJECTS;
-    return PROJECTS.filter((p) => p.category === filter);
-  }, [filter]);
+  const rooms = useMemo(
+    () => (filter === "all" ? ROOMS : ROOMS.filter((r) => r.id === filter)),
+    [filter]
+  );
+  // The lightbox steps through what is on screen, in the order shown.
+  const shown = useMemo(
+    () => rooms.flatMap((r) => FRAMES.filter((f) => f.room === r.id)),
+    [rooms]
+  );
+
+  const step = useCallback(
+    (by: number) =>
+      setOpen((i) => (i === null ? i : (i + by + shown.length) % shown.length)),
+    [shown.length]
+  );
+
+  useEffect(() => {
+    if (open === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null);
+      else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "ArrowLeft") step(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [open, step]);
+
+  const current = open === null ? null : shown[open];
 
   return (
-    <div data-light-page className="bg-[#0a1620] text-pacific-light">
+    <div data-light-page className="bg-white text-pacific-dark">
       {/* ── 1. Hero ── */}
-      <section className="relative min-h-[78vh] flex items-end bg-pacific-dark overflow-hidden">
+      <section className="relative flex min-h-[72vh] items-end overflow-hidden bg-pacific-dark">
         <Image
-          src="/images/inspirations/inspiration-gallery.png"
-          alt="Pacific Surfaces inspiration gallery"
+          src={`${G}/taj-vein-kitchen.webp`}
+          alt="A Taj Vein island under arched windows"
           fill
           priority
           className="object-cover"
           sizes="100vw"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-pacific-dark via-pacific-dark/55 to-pacific-dark/10" />
-        <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-8 pb-16 sm:pb-20 lg:pb-28 w-full">
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/10" />
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-6 pb-14 sm:pb-20 lg:px-8 lg:pb-24">
           <AnimatedSection animation="fadeUp">
-            <span className="text-[10px] sm:text-xs tracking-[0.3em] uppercase text-pacific-mid/80 font-medium">
-              Inspirations · Gallery
-            </span>
-            <h1 className="mt-5 text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-light tracking-tight text-white leading-[1.05] max-w-4xl">
-              Where surfaces become{" "}
-              <em className="italic font-light">stories.</em>
-            </h1>
-            <p className="mt-6 max-w-2xl text-base sm:text-lg font-light text-pacific-light/85 leading-relaxed">
-              Installed Pacific projects, room by room — kitchens, bathrooms,
-              living spaces, commercial interiors, and outdoor settings. Browse
-              by category, click any frame to open it large.
-            </p>
+            <div data-over-media className="text-white">
+              <span className="text-xs font-medium uppercase tracking-[0.25em] text-white/75">
+                Inspiration gallery
+              </span>
+              <h1 className="mt-5 max-w-4xl text-4xl font-light leading-[1.05] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
+                Pacific colours, room by room.
+              </h1>
+              <p className="mt-6 max-w-2xl text-base font-light leading-relaxed text-white/85 sm:text-lg">
+                Kitchens, bathrooms and bars styled in colours from the Pacific
+                range. Find a room you like, then open the colour behind it.
+              </p>
+            </div>
           </AnimatedSection>
         </div>
       </section>
 
-      {/* ── 2. Filter chips ── */}
-      <section className="bg-[#0a1620] border-b border-white/5 sticky top-20 z-20 backdrop-blur">
-        <div className="mx-auto max-w-7xl px-6 lg:px-8 py-5">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {FILTERS.map((f) => {
-              const active = filter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  className={`relative shrink-0 px-4 py-2 rounded-full text-[11px] sm:text-xs font-medium tracking-[0.15em] uppercase transition-colors ${
-                    active
-                      ? "bg-white text-pacific-dark"
-                      : "border border-white/15 text-pacific-mid hover:text-white hover:border-white/30"
-                  }`}
-                >
-                  {f.label}
-                  <span className="ml-2 text-white/50">
-                    {f.id === "all"
-                      ? PROJECTS.length
-                      : PROJECTS.filter((p) => p.category === f.id).length}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ── 3. Grid ── */}
-      <section className="bg-[#0a1620]">
-        <div className="mx-auto max-w-7xl px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
-          {/* Masonry layout — CSS columns let each card take its image's
-              natural aspect ratio. No forced 4:3 crop, no letterboxing,
-              no gaps. break-inside-avoid keeps a card on one column. */}
-          <StaggerContainer
-            key={filter}
-            className="columns-1 sm:columns-2 lg:columns-3 gap-5 lg:gap-6"
-          >
-            {filtered.map((p) => (
-              <StaggerItem
-                key={p.id}
-                className="mb-5 lg:mb-6 break-inside-avoid"
+      {/* ── 2. Room tabs ── */}
+      <nav
+        aria-label="Rooms"
+        className="sticky top-20 z-20 border-b border-pacific-mid/20 bg-white/95 backdrop-blur"
+      >
+        <div className="mx-auto flex max-w-7xl gap-6 overflow-x-auto px-6 no-scrollbar sm:gap-10 lg:px-8">
+          {(
+            [{ id: "all", label: "All rooms" }, ...ROOMS] as {
+              id: Filter;
+              label: string;
+            }[]
+          ).map((t) => {
+            const active = filter === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilter(t.id)}
+                className={`relative shrink-0 py-5 text-xs font-medium uppercase tracking-[0.2em] transition-colors ${
+                  active
+                    ? "text-pacific-dark"
+                    : "text-pacific-dark/45 hover:text-pacific-dark"
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setLightbox(p)}
-                  className="group block w-full text-left rounded-none overflow-hidden border border-white/10 bg-white/5 hover:border-white/20 transition-all duration-500"
-                >
-                  <div className="relative overflow-hidden">
-                    {/* Plain <img> with w-full h-auto so the card's
-                        height is whatever the image's intrinsic
-                        aspect dictates — no cropping. next/image needs
-                        an explicit width+height OR a sized parent, both
-                        of which would defeat the masonry layout. The
-                        width/height attributes only reserve that aspect
-                        before the file arrives; CSS still sets the size. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={p.image}
-                      alt={p.title}
-                      width={p.width}
-                      height={p.height}
-                      loading="lazy"
-                      decoding="async"
-                      className="block w-full h-auto transition-transform duration-700 group-hover:scale-[1.04]"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
-                    <div
-                      data-over-media
-                      className="absolute left-5 right-5 bottom-4 flex items-end justify-between gap-3"
-                    >
-                      <div className="text-white">
-                        <div className="text-[10px] tracking-[0.25em] uppercase text-white/70 font-medium">
-                          {p.surface}
-                        </div>
-                        <h2 className="mt-2 text-lg sm:text-xl font-light tracking-tight">
-                          {p.title}
-                        </h2>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-white/80 group-hover:translate-x-0.5 transition-transform" />
-                    </div>
-                  </div>
-                </button>
-              </StaggerItem>
-            ))}
-          </StaggerContainer>
-
-          {filtered.length === 0 && (
-            <div className="py-14 text-center text-pacific-mid font-light">
-              Nothing in this category yet — check back soon.
-            </div>
-          )}
+                {t.label}
+                <span className="ml-2 tabular-nums text-pacific-dark/40">
+                  {t.id === "all" ? FRAMES.length : count(t.id)}
+                </span>
+                {active && (
+                  <motion.span
+                    layoutId="gallery-tab"
+                    className="absolute inset-x-0 bottom-0 h-px bg-pacific-dark"
+                    transition={{ duration: 0.3, ease: [0.25, 0.4, 0.25, 1] }}
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
-      </section>
+      </nav>
+
+      {/* ── 3. Rooms ── */}
+      <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        {rooms.map((room) => {
+          const frames = FRAMES.filter((f) => f.room === room.id);
+          return (
+            <section
+              key={room.id}
+              aria-labelledby={`room-${room.id}`}
+              className="border-b border-pacific-mid/20 py-16 last:border-b-0 sm:py-20"
+            >
+              <AnimatedSection animation="fadeUp">
+                <div className="mb-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <h2
+                      id={`room-${room.id}`}
+                      className="text-3xl font-light tracking-tight sm:text-4xl md:text-5xl"
+                    >
+                      {room.label}
+                    </h2>
+                    <p className="mt-3 max-w-xl text-base font-light leading-relaxed text-pacific-dark/65">
+                      {room.intro}
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium uppercase tracking-[0.25em] text-pacific-dark/45">
+                    {frames.length} rooms
+                  </span>
+                </div>
+              </AnimatedSection>
+
+              <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+                {frames.map((f, i) => {
+                  const feature = i === 0;
+                  return (
+                    <AnimatedSection
+                      key={f.id}
+                      animation="fadeUp"
+                      delay={feature ? 0 : Math.min(i, 4) * 0.05}
+                      className={
+                        feature
+                          ? "sm:col-span-2 lg:row-span-2 flex flex-col"
+                          : "flex flex-col"
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpen(shown.findIndex((s) => s.id === f.id))
+                        }
+                        aria-label={`Open ${f.title}, in ${f.colour}`}
+                        className={`group relative block w-full overflow-hidden bg-pacific-light ${
+                          feature
+                            ? "aspect-[4/3] lg:aspect-auto lg:min-h-0 lg:flex-1"
+                            : "aspect-[4/3]"
+                        }`}
+                      >
+                        <Image
+                          src={f.image}
+                          alt={`${f.title}, in ${f.colour}`}
+                          fill
+                          sizes={
+                            feature
+                              ? "(min-width: 1024px) 860px, (min-width: 640px) 100vw, 100vw"
+                              : "(min-width: 1024px) 420px, (min-width: 640px) 50vw, 100vw"
+                          }
+                          className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                          style={
+                            f.focus ? { objectPosition: f.focus } : undefined
+                          }
+                        />
+                      </button>
+                      <div className="mt-4 flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <Link
+                            href={f.href}
+                            className="text-[11px] font-medium uppercase tracking-[0.25em] text-pacific-dark underline-offset-4 hover:underline"
+                          >
+                            {f.colour}
+                          </Link>
+                          <p
+                            className={`mt-1.5 font-light leading-snug text-pacific-dark/70 ${
+                              feature ? "text-lg sm:text-xl" : "text-[15px]"
+                            }`}
+                          >
+                            {f.title}
+                          </p>
+                        </div>
+                        <Link
+                          href={f.href}
+                          aria-label={`View ${f.colour}`}
+                          className="mt-0.5 shrink-0 text-pacific-dark/50 transition-colors hover:text-pacific-dark"
+                        >
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      </div>
+                    </AnimatedSection>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
 
       {/* ── 4. Lightbox ── */}
       <AnimatePresence>
-        {lightbox && (
+        {current && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${current.title}, in ${current.colour}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 bg-pacific-dark/90 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
-            onClick={() => setLightbox(null)}
+            className="fixed inset-0 z-[70] flex flex-col bg-black/92"
+            onClick={() => setOpen(null)}
           >
-            <button
-              type="button"
-              onClick={() => setLightbox(null)}
-              aria-label="Close"
-              className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            <div
+              data-over-media
+              className="flex items-center justify-between px-5 py-4 text-white sm:px-8"
             >
-              <X className="w-5 h-5" />
-            </button>
-            <motion.div
-              initial={{ scale: 0.96, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.96, opacity: 0 }}
-              transition={{ duration: 0.25, ease: [0.25, 0.4, 0.25, 1] }}
-              className="relative w-full max-w-5xl"
+              <span className="text-xs font-medium tabular-nums tracking-[0.2em] text-white/60">
+                {(open ?? 0) + 1} / {shown.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpen(null)}
+                aria-label="Close"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 sm:px-20">
+              <motion.div
+                key={current.id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.25, ease: [0.25, 0.4, 0.25, 1] }}
+                className="relative h-full w-full"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Image
+                  src={current.image}
+                  alt={`${current.title}, in ${current.colour}`}
+                  fill
+                  sizes="100vw"
+                  className="object-contain"
+                />
+              </motion.div>
+              {shown.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      step(-1);
+                    }}
+                    className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:left-5"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      step(1);
+                    }}
+                    className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:right-5"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div
+              data-over-media
+              className="flex flex-col gap-4 px-5 py-5 text-white sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:py-6"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-pacific-dark">
-                <Image
-                  src={lightbox.image}
-                  alt={lightbox.title}
-                  fill
-                  className="object-cover"
-                  sizes="100vw"
-                />
-              </div>
-              <div className="mt-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 text-white">
-                <div>
-                  <div className="text-[10px] tracking-[0.25em] uppercase text-white/65 font-medium">
-                    {lightbox.surface}
-                  </div>
-                  <h3 className="mt-2 text-2xl sm:text-3xl font-light tracking-tight">
-                    {lightbox.title}
-                  </h3>
+              <div>
+                <div className="text-[11px] font-medium uppercase tracking-[0.25em] text-white/65">
+                  {current.colour}
                 </div>
+                <p className="mt-1.5 text-xl font-light tracking-tight sm:text-2xl">
+                  {current.title}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-6">
+                <Link
+                  href={current.href}
+                  onClick={() => setOpen(null)}
+                  className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.15em] text-white hover:text-white/80"
+                >
+                  View {current.colour}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
                 <Link
                   href="/contact"
-                  className="inline-flex items-center gap-2 text-sm font-medium tracking-[0.1em] uppercase text-white/85 hover:text-white"
-                  onClick={() => setLightbox(null)}
+                  onClick={() => setOpen(null)}
+                  className="text-xs font-medium uppercase tracking-[0.15em] text-white/70 hover:text-white"
                 >
-                  Request a similar quote
-                  <ArrowRight className="w-4 h-4" />
+                  Enquire
                 </Link>
               </div>
-            </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── 5. Statement break ── */}
-      <section className="bg-[#112732] border-y border-white/5">
-        <div className="mx-auto max-w-4xl px-6 lg:px-8 py-12 sm:py-16 lg:py-20 text-center">
+      {/* ── 5. Next steps ── */}
+      <section className="bg-pacific-light/60">
+        <div className="mx-auto max-w-4xl px-6 py-20 text-center md:py-28 lg:px-8">
           <AnimatedSection animation="fadeUp">
-            <span className="text-[10px] tracking-[0.3em] uppercase text-pacific-mid/70 font-medium">
-              On photography
+            <span className="text-xs font-medium uppercase tracking-[0.25em] text-pacific-dark/55">
+              Found a colour?
             </span>
-            <p className="mt-6 text-2xl sm:text-3xl md:text-4xl font-light tracking-tight text-white leading-[1.2]">
-              The slab does most of the work. The camera just has to keep up.
-            </p>
-            <div className="mt-6 inline-flex items-center gap-3 text-pacific-mid/70">
-              <span className="block w-6 h-px bg-pacific-mid/40" />
-              <span className="text-[11px] tracking-[0.3em] uppercase font-medium">
-                Pacific Surfaces
-              </span>
-              <span className="block w-6 h-px bg-pacific-mid/40" />
-            </div>
-          </AnimatedSection>
-        </div>
-      </section>
-
-      {/* ── 6. Submit-a-project CTA ── */}
-      <section className="bg-[#0a1620]">
-        <div className="mx-auto max-w-4xl px-6 lg:px-8 py-12 sm:py-16 lg:py-20 text-center">
-          <AnimatedSection animation="fadeUp">
-            <span className="text-[10px] tracking-[0.3em] uppercase text-pacific-mid/70 font-medium">
-              Built with Pacific?
-            </span>
-            <h2 className="mt-4 text-3xl sm:text-4xl md:text-5xl font-light tracking-tight text-white">
-              Submit your project.
+            <h2 className="mt-4 text-3xl font-light tracking-tight sm:text-4xl md:text-5xl">
+              See the slab in person.
             </h2>
-            <p className="mt-5 max-w-2xl mx-auto text-base sm:text-lg font-light text-pacific-mid leading-relaxed">
-              Architects, designers, and homeowners can submit installations for
-              feature in the gallery — credited, of course.
+            <p className="mx-auto mt-5 max-w-2xl text-base font-light leading-relaxed text-pacific-dark/65 sm:text-lg">
+              Visit a showroom near you, or try any colour in your own room with
+              the visualiser.
             </p>
-            <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-              <MagneticButton href="/contact" variant="primary" size="lg">
-                Submit a project
+            <div className="mt-10 flex flex-col justify-center gap-4 sm:flex-row">
+              <MagneticButton href="/where-to-buy" variant="primary" size="lg">
+                Find a showroom
               </MagneticButton>
-              <Link
-                href="/visualize"
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-medium tracking-[0.1em] uppercase text-white/80 hover:text-white transition-colors"
-              >
-                Try the visualizer
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              <MagneticButton href="/visualize" variant="outline" size="lg">
+                Try the visualiser
+              </MagneticButton>
             </div>
           </AnimatedSection>
         </div>

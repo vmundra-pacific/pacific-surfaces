@@ -5,20 +5,17 @@ import { BreadcrumbList } from "@/components/global/JsonLd";
 export const metadata: Metadata = {
   title: "Inspiration Gallery — Pacific Surfaces",
   description:
-    "Project photography, room by room — Pacific surfaces in kitchens, bathrooms, living spaces, commercial interiors, and outdoor settings.",
+    "Kitchens, bathrooms and bars styled in Pacific quartz colours, room by room, from Taj Vein and Cristallo Gold to Stellar Fusion.",
   alternates: { canonical: "/inspirations/inspiration-gallery" },
 };
 
 /**
  * /inspirations/inspiration-gallery
  *
- * Editorial photography landing for installed Pacific projects. The
- * page shell is a server component so metadata is statically rendered;
- * the actual filter + grid runs client-side via InspirationGallery.
- *
- * Currently sourced from a static project list inside the gallery
- * component — easily swappable to a Sanity fetch later without
- * touching this route.
+ * Pacific colours in styled rooms, grouped by room. The page shell is a
+ * server component so metadata is statically rendered; the room tabs,
+ * grid and lightbox run client-side in InspirationGallery, from the list
+ * of frames inside it.
  */
 export default function InspirationGalleryPage() {
   return (

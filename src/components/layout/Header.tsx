@@ -286,7 +286,7 @@ const INSPIRATIONS_CATEGORIES: MegaCategory[] = [
   {
     slug: "inspiration-gallery",
     name: "Inspiration Gallery",
-    tagline: "Project photography, room by room.",
+    tagline: "Pacific colours, room by room.",
     coloursHref: "/inspirations/inspiration-gallery",
     imageUrl: "/images/inspirations/inspiration-gallery.png",
   },
