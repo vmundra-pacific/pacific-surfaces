@@ -52,7 +52,7 @@ export const INDIA_QUARTZ = new Set<string>([
   "hermes-3040", // Hermes (3040)
   "honeydew-3041", // Honeydew (3041)
   "costa-3026", // Costa (3026)
-  // Eclipse (10)
+  // Eclipse (11)
   "ashen-bloom-quartz", // Ashen Bloom (the record added 2026-11-02, not Ashen Bloom (P21))
   "elano-p03", // Elano (P03)
   "taj-vein-p01", // Taj Vein (P01)
@@ -63,6 +63,7 @@ export const INDIA_QUARTZ = new Set<string>([
   "sahara-camouflage", // Sahara Camouflage
   "orenda-p25", // Orenda (P25)
   "viola-quartz", // Viola
+  "aurelia", // Aurelia (new arrival, owner 2026-12-01)
   // Aurora (4)
   "arva-white-1002", // Arva White (1002); the sheet reads "Arya White"
   "classic-gray-1005", // Classic Gray (1005)
