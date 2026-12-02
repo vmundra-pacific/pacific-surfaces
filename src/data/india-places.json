@@ -2998,6 +2998,276 @@
       "kind": "area",
       "lat": 13.04432,
       "lng": 80.24985
+    },
+    {
+      "name": "Mansarovar Garden",
+      "aliases": ["Mansarovar Garden"],
+      "city": "Delhi",
+      "state": "Delhi",
+      "kind": "area",
+      "lat": 28.656108,
+      "lng": 77.146859
+    },
+    {
+      "name": "Sultanpur",
+      "aliases": ["Sultanpur"],
+      "city": "Delhi",
+      "state": "Delhi",
+      "kind": "area",
+      "lat": 28.498253,
+      "lng": 77.163338
+    },
+    {
+      "name": "Gurugram",
+      "aliases": ["Gurugram"],
+      "city": "Delhi",
+      "state": "Delhi",
+      "kind": "area",
+      "lat": 28.472662,
+      "lng": 77.073006
+    },
+    {
+      "name": "Rajouri Garden",
+      "aliases": ["Rajouri Garden"],
+      "city": "Delhi",
+      "state": "Delhi",
+      "kind": "area",
+      "lat": 28.650589,
+      "lng": 77.126399
+    },
+    {
+      "name": "100 Feet Road",
+      "aliases": ["100 Feet Road"],
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "kind": "area",
+      "lat": 17.443622,
+      "lng": 78.349658
+    },
+    {
+      "name": "Bowrampet",
+      "aliases": ["Bowrampet"],
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "kind": "area",
+      "lat": 17.534448,
+      "lng": 78.364474
+    },
+    {
+      "name": "Secunderabad",
+      "aliases": ["Secunderabad"],
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "kind": "area",
+      "lat": 17.441705,
+      "lng": 78.487426
+    },
+    {
+      "name": "Kayamkulam",
+      "aliases": ["Kayamkulam"],
+      "city": "Alappuzha",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 9.500342,
+      "lng": 76.412336
+    },
+    {
+      "name": "Taliparamba",
+      "aliases": ["Taliparamba"],
+      "city": "Kannur",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 12.029685,
+      "lng": 75.364041
+    },
+    {
+      "name": "Edappally",
+      "aliases": ["Edappally"],
+      "city": "Kochi",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.028351,
+      "lng": 76.310471
+    },
+    {
+      "name": "Kalamassery",
+      "aliases": ["Kalamassery"],
+      "city": "Kochi",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.019641,
+      "lng": 76.310399
+    },
+    {
+      "name": "Pathanamthitta",
+      "aliases": ["Pathanamthitta", "Adoor", "Enathu"],
+      "city": "Pathanamthitta",
+      "state": "Kerala",
+      "kind": "city",
+      "lat": 9.27808,
+      "lng": 76.97374
+    },
+    {
+      "name": "Enathu",
+      "aliases": ["Enathu"],
+      "city": "Pathanamthitta",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 9.098273,
+      "lng": 76.751827
+    },
+    {
+      "name": "Pattambi",
+      "aliases": ["Pattambi"],
+      "city": "Palakkad",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.805689,
+      "lng": 76.194236
+    },
+    {
+      "name": "Muttuchira",
+      "aliases": ["Muttuchira"],
+      "city": "Kottayam",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 9.754106,
+      "lng": 76.501265
+    },
+    {
+      "name": "Vengari",
+      "aliases": ["Vengari"],
+      "city": "Kozhikode",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 11.28476,
+      "lng": 75.790974
+    },
+    {
+      "name": "Kanhangad",
+      "aliases": ["Kanhangad"],
+      "city": "Kasaragod",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 12.329505,
+      "lng": 75.083097
+    },
+    {
+      "name": "Kuruppampady",
+      "aliases": ["Kuruppampady"],
+      "city": "Perumbavoor",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.110855,
+      "lng": 76.527733
+    },
+    {
+      "name": "Kottakkal",
+      "aliases": ["Kottakkal"],
+      "city": "Malappuram",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.867717,
+      "lng": 76.158172
+    },
+    {
+      "name": "Changaramkulam",
+      "aliases": ["Changaramkulam"],
+      "city": "Malappuram",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.926851,
+      "lng": 75.912446
+    },
+    {
+      "name": "Valanchery",
+      "aliases": ["Valanchery"],
+      "city": "Malappuram",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.913639,
+      "lng": 76.044493
+    },
+    {
+      "name": "Mundur",
+      "aliases": ["Mundur"],
+      "city": "Palakkad",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.830381,
+      "lng": 76.586367
+    },
+    {
+      "name": "Mannarkkad",
+      "aliases": ["Mannarkkad"],
+      "city": "Palakkad",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.991196,
+      "lng": 76.472215
+    },
+    {
+      "name": "Paravur",
+      "aliases": ["Paravur"],
+      "city": "North Paravur",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 10.140304,
+      "lng": 76.23021
+    },
+    {
+      "name": "Uppala",
+      "aliases": ["Uppala"],
+      "city": "Kasaragod",
+      "state": "Kerala",
+      "kind": "area",
+      "lat": 12.685214,
+      "lng": 74.905616
+    },
+    {
+      "name": "Topsia",
+      "aliases": ["Topsia"],
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "kind": "area",
+      "lat": 22.547066,
+      "lng": 88.387865
+    },
+    {
+      "name": "Anandapur",
+      "aliases": ["Anandapur"],
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "kind": "area",
+      "lat": 22.534329,
+      "lng": 88.402185
+    },
+    {
+      "name": "Chetla",
+      "aliases": ["Chetla"],
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "kind": "area",
+      "lat": 22.510528,
+      "lng": 88.339255
+    },
+    {
+      "name": "New Town",
+      "aliases": ["New Town"],
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "kind": "area",
+      "lat": 22.541642,
+      "lng": 88.387792
+    },
+    {
+      "name": "Santoshpur",
+      "aliases": ["Santoshpur"],
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "kind": "area",
+      "lat": 22.493421,
+      "lng": 88.396837
     }
   ]
 }
