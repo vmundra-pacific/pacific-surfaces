@@ -881,9 +881,12 @@ export function WhereToBuy({
     note = "Enquire and we will connect you with the right Pacific partner.";
     offerEnquiry = true;
   } else {
-    heading = outcome?.more
-      ? `The ${visible.length} nearest outlets to ${place}`
-      : `${outlets(visible.length)} near ${place}`;
+    heading =
+      visible.length === 1
+        ? `The nearest outlet to ${place}`
+        : outcome?.more
+          ? `The ${visible.length} nearest outlets to ${place}`
+          : `${outlets(visible.length)} near ${place}`;
     const nearest = visible[0].km;
     if (nearest != null && nearest > NEAR_KM && !visible[0].exact) {
       note = `The nearest is about ${formatKm(nearest)} away${
@@ -903,7 +906,7 @@ export function WhereToBuy({
     ? "Every listed outlet, by name"
     : `${typeNames.charAt(0).toUpperCase()}${typeNames.slice(1)}${
         needsDisplay ? " with Pacific on display" : ""
-      } · nearest first, straight-line distance`;
+      } · ${visible.length === 1 ? "nearest" : "nearest first"}, straight-line distance`;
   const firstNearby =
     origin && !answers.all && visible.some((r) => r.exact)
       ? visible.findIndex((r) => !r.exact)

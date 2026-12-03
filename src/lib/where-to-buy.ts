@@ -536,9 +536,10 @@ export function matching(
 }
 
 /** The most outlets shown for a search, on the list and the map: the
- *  nearest three, with no "Show more" and no totals, so the directory
- *  cannot be read off the page (marketing, 2026-10-26). */
-export const MAX_SHOWN = 3;
+ *  nearest one only, with no "Show more" and no totals, so the directory
+ *  cannot be read off the page (marketing, 2026-10-26; one, not three,
+ *  2026-12-03). */
+export const MAX_SHOWN = 1;
 /** Beyond this the results line says the nearest outlet is far. */
 export const NEAR_KM = 15;
 
