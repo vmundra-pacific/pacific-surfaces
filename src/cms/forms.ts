@@ -6,14 +6,16 @@ import {
 } from "./client";
 
 /**
- * The website's writer for the Pacific CMS: every form entry, CV and
- * customer sign-in goes through `saveForm`, `saveJobApplication` or
- * `callCustomerDoor` here.
+ * The website's writer for the Pacific CMS: every form entry, CV,
+ * customer sign-in and hiring-test call goes through `saveForm`,
+ * `saveJobApplication`, `callCustomerDoor` or `callHiringTestDoor` here.
  *
- * The CMS has two kinds of door, both `POST`:
+ * The CMS has three kinds of door, all `POST`:
  * - `${CMS_URL}/api/forms/<kind>`: saves one form entry;
  * - `${CMS_URL}/api/customers/<action>`: the customer login and the
- *   customer pages' reads.
+ *   customer pages' reads;
+ * - `${CMS_URL}/api/hiring-test/<action>`: a job candidate's test at
+ *   /careers/assessment.
  *
  * Every request is signed. Headers:
  * - `x-cms-timestamp`: milliseconds since 1970, as text;
@@ -544,6 +546,59 @@ export async function callCustomerDoor(
   const answered = status === 200 || (status >= 400 && status !== 401);
   if (answered && isObject(json) && json.ok === false) {
     return { ok: false };
+  }
+  throw new CmsFormError(door, `status ${status}`, status);
+}
+
+/* ------------------------------------------------------------------ */
+/* The hiring test's doors                                             */
+/* ------------------------------------------------------------------ */
+
+export type HiringTestAction =
+  | "check"
+  | "start"
+  | "state"
+  | "answer"
+  | "next-section"
+  | "finish"
+  | "event"
+  | "photo";
+
+/** A test is on a clock: a call gets 12 seconds, not a form's 25. */
+export const HIRING_TEST_TIMEOUT_MS = 12_000;
+
+/** What a hiring-test door answered: the CMS's own JSON, or a refused value. */
+export type HiringTestAnswer =
+  | { kind: "answer"; body: Record<string, unknown> }
+  | { kind: "invalid"; field: string | null };
+
+/**
+ * Calls one hiring-test door: `POST ${CMS_URL}/api/hiring-test/<action>`
+ * with a JSON body. Every door may safely be called twice with the same
+ * body (the CMS answers the second call like the first), so the one more
+ * try `postSigned` makes after a failure never starts a second test or
+ * counts a warning twice.
+ *
+ * Gives the CMS's answer, `{"ok": true, ...}` or `{"ok": false,
+ * "reason"}`, or the field a 400 names; throws a `CmsFormError` on
+ * anything else.
+ */
+export async function callHiringTestDoor(
+  action: HiringTestAction,
+  payload: Record<string, unknown>
+): Promise<HiringTestAnswer> {
+  const door = `hiring-test/${action}`;
+  const { status, json } = await postSigned(
+    `/api/hiring-test/${action}`,
+    door,
+    jsonBody(payload),
+    HIRING_TEST_TIMEOUT_MS
+  );
+  if (status === 200 && isObject(json) && typeof json.ok === "boolean") {
+    return { kind: "answer", body: json };
+  }
+  if (status === 400 && isObject(json) && json.error === "invalid") {
+    return { kind: "invalid", field: refusedField(json) };
   }
   throw new CmsFormError(door, `status ${status}`, status);
 }

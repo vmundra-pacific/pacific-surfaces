@@ -198,6 +198,19 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      /* The hiring test is invigilated with the candidate's own camera,
+         so this one page may use it. A later rule for the same header
+         wins, and every other page keeps camera=(). */
+      {
+        source: "/careers/assessment",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value:
+              "camera=(self), microphone=(), geolocation=(), interest-cohort=()",
+          },
+        ],
+      },
       { source: "/hero-frames/:path*", headers: immutableCache },
       { source: "/videos/:path*", headers: immutableCache },
       { source: "/projects/:path*", headers: immutableCache },

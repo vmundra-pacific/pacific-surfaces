@@ -14,7 +14,8 @@
  * careers route and the complaint route (its session read replaced by a
  * stand-in, since the real one needs Next itself). The sign-in's session
  * rule (auth.config.ts) is called too, and the complaint page's sending
- * (send-grievance.ts) with stand-in answers. The other routes need Next
+ * (send-grievance.ts) with stand-in answers. The hiring test's route
+ * (/api/hiring-test/<action>) is called as it is too. The other routes need Next
  * itself; their imports are checked instead: no form route, customer
  * page or the sign-in loads Sanity any more.
  */
@@ -30,6 +31,7 @@ import authConfig from "../src/auth.config";
 import { READ_TIMEOUT_MS } from "../src/cms/client";
 import {
   callCustomerDoor,
+  callHiringTestDoor,
   CmsFormError,
   cmsFormsConfigured,
   cmsJobApplicationUrl,
@@ -1111,6 +1113,336 @@ function checkImports(): void {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* The hiring test (/careers/assessment)                               */
+/* ------------------------------------------------------------------ */
+
+async function checkHiringTest(): Promise<void> {
+  console.log("The hiring test");
+  const PLAN = {
+    sections: ["Logic", "English"],
+    questionsPerSection: 10,
+    minutesPerSection: 8,
+    strikesAllowed: 3,
+    camera: true,
+  };
+  const RUNNING = { status: "in-progress", strikes: 0 };
+  const sent = (index: number) =>
+    JSON.parse(seen[index]?.body.toString() ?? "null") as Record<
+      string,
+      unknown
+    >;
+
+  // The caller.
+  script.set("/api/hiring-test/check", [
+    { status: 200, body: { ok: true, plan: PLAN } },
+  ]);
+  let before = seen.length;
+  same(
+    "the door's answer is passed on",
+    await callHiringTestDoor("check", { token: "K7QM-2XRP-9DHT" }),
+    { kind: "answer", body: { ok: true, plan: PLAN } }
+  );
+  same(
+    "to /api/hiring-test/check",
+    seen[before]?.path,
+    "/api/hiring-test/check"
+  );
+  check("signed rightly", seen[before]?.signed === true);
+  script.set("/api/hiring-test/check", [
+    { status: 200, body: { ok: false, reason: "token" } },
+  ]);
+  same(
+    "a token that cannot start a test is an answer, not a failure",
+    await callHiringTestDoor("check", { token: "x" }),
+    { kind: "answer", body: { ok: false, reason: "token" } }
+  );
+  script.set("/api/hiring-test/start", [
+    {
+      status: 400,
+      body: { ok: false, error: "invalid", field: "candidate.email" },
+    },
+  ]);
+  same(
+    "a refused value names its field",
+    await callHiringTestDoor("start", {}),
+    { kind: "invalid", field: "candidate.email" }
+  );
+  process.env.CMS_FORMS_SECRET = "a-different-made-up-secret";
+  const refused = await rejects(() => callHiringTestDoor("state", {}));
+  check(
+    "a refused signature (401) throws",
+    refused instanceof CmsFormError && refused.status === 401
+  );
+  process.env.CMS_FORMS_SECRET = SECRET;
+
+  // The route, called as it is.
+  const route = await import("../src/app/api/hiring-test/[action]/route");
+  let visitor = 0;
+  const post = async (
+    action: string,
+    body: unknown,
+    options: { cookie?: string; origin?: string | null; ip?: string } = {}
+  ) => {
+    visitor += 1;
+    const headers: Record<string, string> = {
+      host: "localhost",
+      "content-type": "application/json",
+      "x-forwarded-for": options.ip ?? `198.51.100.${visitor}`,
+    };
+    if (options.origin !== null) {
+      headers.origin = options.origin ?? "http://localhost";
+    }
+    if (options.cookie) headers.cookie = `ps_test_session=${options.cookie}`;
+    const response = await quietly(() =>
+      route.POST(
+        new NextRequest(`http://localhost/api/hiring-test/${action}`, {
+          method: "POST",
+          body: typeof body === "string" ? body : JSON.stringify(body),
+          headers,
+        }),
+        { params: Promise.resolve({ action }) }
+      )
+    );
+    return {
+      status: response.status,
+      body: (await response.json()) as Record<string, unknown>,
+      cookie: response.headers.get("set-cookie") ?? "",
+      cache: response.headers.get("cache-control"),
+    };
+  };
+
+  before = seen.length;
+  same(
+    "another site's page is refused (403)",
+    (await post("check", { token: "x" }, { origin: "https://example.com" }))
+      .status,
+    403
+  );
+  same(
+    "a call that names no origin is refused (403)",
+    (await post("check", { token: "x" }, { origin: null })).status,
+    403
+  );
+  same(
+    "an unknown action is not found (404)",
+    (await post("marks", {})).status,
+    404
+  );
+  same(
+    "a body that is not JSON is refused (400)",
+    (await post("check", "not json")).status,
+    400
+  );
+  same(
+    "a body that is too large is refused (400)",
+    (await post("answer", { question: 1, option: 0, filler: "x".repeat(5000) }))
+      .status,
+    400
+  );
+  same("none of those reached the CMS", seen.length, before);
+
+  // check: a usable token sets the session key the test will use.
+  script.set("/api/hiring-test/check", [
+    { status: 200, body: { ok: true, plan: PLAN } },
+  ]);
+  before = seen.length;
+  const checked = await post("check", { token: "K7QM-2XRP-9DHT", score: 40 });
+  same("check: the plan is passed on", checked.body, { ok: true, plan: PLAN });
+  same("check: never cached", checked.cache, "no-store");
+  same("check: the CMS is sent the token only", sent(before), {
+    token: "K7QM-2XRP-9DHT",
+  });
+  const session = /ps_test_session=([0-9a-f]{64});/.exec(checked.cookie)?.[1];
+  check("check: a session key of 64 hex is set in a cookie", Boolean(session));
+  check(
+    "the cookie cannot be read by the page's scripts, goes to no other site, and only to this route",
+    /HttpOnly/i.test(checked.cookie) &&
+      /SameSite=strict/i.test(checked.cookie) &&
+      /Path=\/api\/hiring-test/i.test(checked.cookie)
+  );
+  check(
+    "check: the answer does not hold the key",
+    !JSON.stringify(checked.body).includes(session ?? "?")
+  );
+  script.set("/api/hiring-test/check", [
+    { status: 200, body: { ok: false, reason: "token" } },
+  ]);
+  const unknown = await post("check", { token: "nope" });
+  same("check: a token that cannot start is told so", unknown.body, {
+    ok: false,
+    reason: "token",
+  });
+  same("check: and gets no key", unknown.cookie, "");
+
+  // start: the key from the cookie, never one the page sends.
+  script.set("/api/hiring-test/start", [
+    { status: 200, body: { ok: true, state: RUNNING } },
+  ]);
+  before = seen.length;
+  const candidate = { fullName: "Test Person", email: "t@example.com" };
+  const started = await post(
+    "start",
+    {
+      token: "K7QM-2XRP-9DHT",
+      candidate,
+      consent: true,
+      session: "f".repeat(64),
+      strikes: 0,
+    },
+    { cookie: session }
+  );
+  same("start: the state is passed on", started.body, {
+    ok: true,
+    state: RUNNING,
+  });
+  same(
+    "start: the CMS is sent the token, the cookie's key, the details and the consent, nothing else",
+    sent(before),
+    {
+      token: "K7QM-2XRP-9DHT",
+      session,
+      candidate,
+      consent: true,
+    }
+  );
+  check(
+    "start: the same key is kept",
+    started.cookie.includes(`ps_test_session=${session};`)
+  );
+
+  // In the test: nothing without the cookie; only the named values go on.
+  before = seen.length;
+  same(
+    "state: a browser that holds no test is told so",
+    (await post("state", {})).body,
+    { ok: false, reason: "session" }
+  );
+  same(
+    "state: a cookie that is not a key counts as none",
+    (await post("state", {}, { cookie: "not-a-key" })).body,
+    { ok: false, reason: "session" }
+  );
+  same("state: neither reached the CMS", seen.length, before);
+  script.set("/api/hiring-test/answer", [
+    { status: 200, body: { ok: true, saved: true } },
+  ]);
+  const saved = await post(
+    "answer",
+    { question: 3, option: null, session: "f".repeat(64), correct: 1 },
+    { cookie: session }
+  );
+  same("answer: the answer is passed on", saved.body, {
+    ok: true,
+    saved: true,
+  });
+  same(
+    "answer: the CMS is sent the cookie's key, the question and the choice only",
+    sent(before),
+    {
+      session,
+      question: 3,
+      option: null,
+    }
+  );
+  script.set("/api/hiring-test/event", [
+    { status: 200, body: { ok: true, strikes: 1 } },
+  ]);
+  before = seen.length;
+  await post("event", { kind: "tab-hidden", strikes: 0 }, { cookie: session });
+  same("event: the CMS is sent the key and the kind only", sent(before), {
+    session,
+    kind: "tab-hidden",
+  });
+
+  // A test running in this browser is not replaced by a new token.
+  script.set("/api/hiring-test/state", [
+    { status: 200, body: { ok: true, state: RUNNING } },
+  ]);
+  script.set("/api/hiring-test/check", [
+    { status: 200, body: { ok: true, plan: PLAN } },
+  ]);
+  before = seen.length;
+  const again = await post(
+    "check",
+    { token: "ANOT-HERT-KN22" },
+    { cookie: session }
+  );
+  same("check: a test already running here is gone back to", again.body, {
+    ok: false,
+    reason: "running",
+  });
+  same("check: and its key is left alone", again.cookie, "");
+  same(
+    "check: the new token was not looked at",
+    seen.slice(before).map((call) => call.path),
+    ["/api/hiring-test/state"]
+  );
+  script.set("/api/hiring-test/state", [
+    {
+      status: 200,
+      body: { ok: true, state: { status: "finished", endedBy: "clock" } },
+    },
+  ]);
+  const next = await post(
+    "check",
+    { token: "ANOT-HERT-KN22" },
+    { cookie: session }
+  );
+  const nextKey = /ps_test_session=([0-9a-f]{64});/.exec(next.cookie)?.[1];
+  check(
+    "check: after a finished test, the next candidate gets a new key",
+    next.body.ok === true && Boolean(nextKey) && nextKey !== session
+  );
+
+  // The CMS cannot be reached.
+  script.set("/api/hiring-test/finish", ["drop"]);
+  const down = await post("finish", {}, { cookie: session });
+  same("the CMS cannot be reached: 502", down.status, 502);
+  same("the CMS cannot be reached: said plainly", down.body, {
+    ok: false,
+    reason: "unavailable",
+  });
+  script.set("/api/hiring-test/photo", [
+    { status: 400, body: { ok: false, error: "invalid", field: "image" } },
+  ]);
+  const badPhoto = await post("photo", { image: "!" }, { cookie: session });
+  same(
+    "a refused value: 400 with its field",
+    [badPhoto.status, badPhoto.body],
+    [400, { ok: false, error: "invalid", field: "image" }]
+  );
+
+  // Typing tokens is limited per address.
+  script.set("/api/hiring-test/check", [
+    { status: 200, body: { ok: false, reason: "token" } },
+  ]);
+  let last = 0;
+  for (let attempt = 0; attempt < 31; attempt += 1) {
+    last = (await post("check", { token: "x" }, { ip: "198.51.100.250" }))
+      .status;
+  }
+  same(
+    "the 31st token typed from one address in ten minutes is refused (429)",
+    last,
+    429
+  );
+
+  // The page's own files hold no secret and never name the CMS's address.
+  for (const file of [
+    "src/components/assessment/AssessmentApp.tsx",
+    "src/components/assessment/TestRunner.tsx",
+    "src/components/assessment/invigilation.ts",
+    "src/components/assessment/api.ts",
+  ]) {
+    const source = readFileSync(join(process.cwd(), file), "utf8");
+    check(
+      `${file} reaches only this site's own route`,
+      !/CMS_URL|CMS_FORMS_SECRET|@\/cms\//.test(source)
+    );
+  }
+}
+
 async function main(): Promise<void> {
   const server = await startStandIn();
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -1126,6 +1458,7 @@ async function main(): Promise<void> {
     await checkGrievanceRoute();
     await checkGrievancePage();
     await checkCareersRoute();
+    await checkHiringTest();
     checkTimeLimits();
     checkImports();
   } finally {

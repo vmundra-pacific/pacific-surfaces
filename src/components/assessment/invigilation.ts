@@ -1,0 +1,317 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { call, type EndedBy } from "./api";
+
+/**
+ * The hiring test's invigilation, as far as a web page can see:
+ *
+ * - leaving the test window (full screen left, tab hidden, window not in
+ *   front) is reported and counted by the CMS; at the count the owner set
+ *   the CMS ends the test. Staying away keeps counting, once every
+ *   AWAY_REPEAT_MS, so one long absence is not one warning.
+ * - copy, cut, paste, right-click and a few keys are blocked and noted;
+ * - a second screen is noted.
+ *
+ * Everything is written into the result in the CMS. A page cannot see a
+ * phone or a person beside the candidate: the camera photos are for that.
+ */
+
+/** Reports of one absence that arrive together count once (the CMS does the same). */
+const STRIKE_GAP_MS = 3_000;
+/** Still away after this long: counted again. */
+export const AWAY_REPEAT_MS = 20_000;
+/** The same blocked thing is noted at most this often. */
+const NOTE_GAP_MS = 5_000;
+/** Nothing counts in the first moment, while the browser settles into full screen. */
+const ARM_AFTER_MS = 1_500;
+
+type StrikeKind = "left-full-screen" | "tab-hidden" | "window-left";
+type NoteKind =
+  | "came-back"
+  | "copy"
+  | "cut"
+  | "paste"
+  | "right-click"
+  | "shortcut"
+  | "camera-off"
+  | "camera-on"
+  | "second-screen"
+  | "page-reloaded";
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+/** Keys blocked with Ctrl or Cmd held: copy, paste, cut, select all, print, save, view source, find. */
+const BLOCKED_WITH_CTRL = new Set([
+  "c",
+  "v",
+  "x",
+  "a",
+  "p",
+  "s",
+  "u",
+  "f",
+  "g",
+]);
+
+function isBlockedKey(event: KeyboardEvent): boolean {
+  const key = event.key.toLowerCase();
+  if (key === "f12" || key === "printscreen") return true;
+  const ctrl = event.ctrlKey || event.metaKey;
+  if (ctrl && event.shiftKey && (key === "i" || key === "j" || key === "c")) {
+    return true;
+  }
+  return ctrl && !event.altKey && BLOCKED_WITH_CTRL.has(key);
+}
+
+export function sendNote(kind: NoteKind): void {
+  void call("event", { kind });
+}
+
+export async function enterFullScreen(): Promise<boolean> {
+  if (document.fullscreenElement) return true;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    return Boolean(document.fullscreenElement);
+  } catch {
+    return false;
+  }
+}
+
+/** Is the candidate out of the test window right now? */
+const isOutside = (): StrikeKind | null => {
+  if (document.hidden) return "tab-hidden";
+  if (!document.fullscreenElement) return "left-full-screen";
+  if (!document.hasFocus()) return "window-left";
+  return null;
+};
+
+export function useInvigilation({
+  active,
+  initialStrikes,
+  onEnded,
+}: {
+  active: boolean;
+  initialStrikes: number;
+  onEnded: (by: EndedBy) => void;
+}) {
+  const [strikes, setStrikes] = useState(initialStrikes);
+  /** True from a counted absence until the candidate presses "Return". */
+  const [away, setAway] = useState(false);
+  const lastStrike = useRef(0);
+  const lastNote = useRef<Record<string, number>>({});
+  const ended = useRef(onEnded);
+  useEffect(() => {
+    ended.current = onEnded;
+  }, [onEnded]);
+
+  const note = useCallback((kind: NoteKind) => {
+    const now = Date.now();
+    if (now - (lastNote.current[kind] ?? 0) < NOTE_GAP_MS) return;
+    lastNote.current[kind] = now;
+    sendNote(kind);
+  }, []);
+
+  const strike = useCallback(async (kind: StrikeKind, gap = STRIKE_GAP_MS) => {
+    setAway(true);
+    const now = Date.now();
+    if (now - lastStrike.current < gap) return;
+    lastStrike.current = now;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const reply = await call("event", { kind });
+      if (reply.ok) {
+        if (typeof reply.strikes === "number") setStrikes(reply.strikes);
+        if (reply.state?.status === "finished") {
+          ended.current(reply.state.endedBy);
+        }
+        return;
+      }
+      if (reply.reason !== "network" && reply.reason !== "unavailable") return;
+      await wait(1_500);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    const armedAt = Date.now() + ARM_AFTER_MS;
+    const armed = () => Date.now() >= armedAt;
+
+    const onFullScreen = () => {
+      if (armed() && !document.fullscreenElement)
+        void strike("left-full-screen");
+    };
+    const onVisibility = () => {
+      if (armed() && document.hidden) void strike("tab-hidden");
+    };
+    const onBlur = () => {
+      if (armed()) void strike("window-left");
+    };
+    const blockAndNote = (kind: NoteKind) => (event: Event) => {
+      event.preventDefault();
+      note(kind);
+    };
+    const onCopy = blockAndNote("copy");
+    const onCut = blockAndNote("cut");
+    const onPaste = blockAndNote("paste");
+    const onMenu = blockAndNote("right-click");
+    const onDrag = (event: Event) => event.preventDefault();
+    const onKey = (event: KeyboardEvent) => {
+      if (!isBlockedKey(event)) return;
+      event.preventDefault();
+      note("shortcut");
+    };
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    // Still away: counted again, so a long absence is not one warning.
+    const watch = window.setInterval(() => {
+      if (!armed()) return;
+      const outside = isOutside();
+      if (outside) void strike(outside, AWAY_REPEAT_MS);
+    }, 1_000);
+
+    // Chromium tells a page when a second screen is connected.
+    const screenInfo = window.screen as Screen &
+      Partial<Pick<EventTarget, "addEventListener" | "removeEventListener">> & {
+        isExtended?: boolean;
+      };
+    const onScreens = () => {
+      if (screenInfo.isExtended === true) note("second-screen");
+    };
+    onScreens();
+
+    document.addEventListener("fullscreenchange", onFullScreen);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCut);
+    document.addEventListener("paste", onPaste);
+    document.addEventListener("contextmenu", onMenu);
+    document.addEventListener("dragstart", onDrag);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("beforeunload", onLeave);
+    screenInfo.addEventListener?.("change", onScreens);
+    return () => {
+      window.clearInterval(watch);
+      document.removeEventListener("fullscreenchange", onFullScreen);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+      document.removeEventListener("paste", onPaste);
+      document.removeEventListener("contextmenu", onMenu);
+      document.removeEventListener("dragstart", onDrag);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("beforeunload", onLeave);
+      screenInfo.removeEventListener?.("change", onScreens);
+    };
+  }, [active, note, strike]);
+
+  /** The "Return to the test" button: back into full screen, and the warning closes. */
+  const comeBack = useCallback(async () => {
+    if (!(await enterFullScreen())) return;
+    setAway(false);
+    sendNote("came-back");
+  }, []);
+
+  return { strikes, setStrikes, away, comeBack, note };
+}
+
+/**
+ * The camera during the test: a small JPEG every `photoSeconds`, sent to
+ * the CMS's private file store through this site's route. When the camera
+ * stops, that is noted and `lost` turns true until it is turned on again.
+ */
+export function useCamera({
+  active,
+  stream,
+  photoSeconds,
+}: {
+  active: boolean;
+  stream: MediaStream | null;
+  photoSeconds: number;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [lost, setLost] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = stream;
+    if (stream) void video.play().catch(() => undefined);
+  }, [stream]);
+
+  useEffect(() => {
+    if (!active) return;
+    const track = stream?.getVideoTracks()[0];
+    if (!track || track.readyState !== "live") {
+      setLost(true);
+      sendNote("camera-off");
+      return;
+    }
+    setLost(false);
+    const onLost = () => {
+      setLost(true);
+      sendNote("camera-off");
+    };
+    const onBack = () => {
+      setLost(false);
+      sendNote("camera-on");
+    };
+    track.addEventListener("ended", onLost);
+    track.addEventListener("mute", onLost);
+    track.addEventListener("unmute", onBack);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 240;
+    const take = () => {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || track.readyState !== "live") return;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const image = canvas.toDataURL("image/jpeg", 0.6).split(",")[1];
+      if (image) void call("photo", { image });
+    };
+    const first = window.setTimeout(take, 2_000);
+    const every = window.setInterval(take, photoSeconds * 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(every);
+      track.removeEventListener("ended", onLost);
+      track.removeEventListener("mute", onLost);
+      track.removeEventListener("unmute", onBack);
+    };
+  }, [active, stream, photoSeconds]);
+
+  return { videoRef, lost };
+}
+
+/** Asks for the camera: a small picture, the front camera where there are two. */
+export async function openCamera(): Promise<MediaStream | null> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        width: { ideal: 640 },
+        height: { ideal: 480 },
+        facingMode: "user",
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Can this browser run the test at all? Full screen is what phones lack. */
+export function browserCanRunTest(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.fullscreenEnabled === true &&
+    typeof document.documentElement.requestFullscreen === "function"
+  );
+}

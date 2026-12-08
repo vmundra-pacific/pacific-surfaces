@@ -125,6 +125,9 @@ export default function GlobalDustMount() {
   // everything — the dust layer would mount behind it and render
   // forever while being completely invisible. Skip it there.
   if (pathname?.startsWith("/studio")) return null;
+  // The hiring test: nothing moving behind the questions, and the
+  // processor left for the candidate's camera.
+  if (pathname === "/careers/assessment") return null;
   if (!enabled) return null;
   return <GlobalDust />;
 }
