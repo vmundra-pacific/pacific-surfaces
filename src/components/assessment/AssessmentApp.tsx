@@ -393,7 +393,7 @@ function rulesFor(plan: {
     "Copy, paste and right-click are switched off, and each try is recorded.",
     ...(plan.camera
       ? [
-          "Your camera takes a photo of you at short intervals during the test. The photos are kept privately and seen only by Pacific's hiring team.",
+          "You are being proctored for the whole test. Keep your camera on and your face in the picture.",
         ]
       : []),
     "Work alone. You may use a pen and paper. No phone, no calculator, no help from anyone.",

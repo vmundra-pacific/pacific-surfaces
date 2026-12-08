@@ -20,7 +20,7 @@
  * page or the sign-in loads Sanity any more.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import Module from "node:module";
 import type { AddressInfo } from "node:net";
@@ -1816,13 +1816,60 @@ async function checkHiringTest(): Promise<void> {
     )
   );
   check(
-    "it lists the photos when the camera is on, and only then",
-    /photos/.test(withCamera) && !/photo|camera/i.test(noCamera)
+    "it lists what the camera records when the camera is on, and only then",
+    /records through your camera/.test(withCamera) &&
+      !/camera|proctor/i.test(noCamera)
   );
   check(
     "the agreement names the camera when it is on, and only then",
-    /camera/.test(notice.consentWords(true)) &&
-      !/photo|camera/i.test(notice.consentWords(false))
+    /proctored through my camera/.test(notice.consentWords(true)) &&
+      !/camera|proctor/i.test(notice.consentWords(false))
+  );
+
+  // The page's words for the camera are the agreed ones ("proctored").
+  // The older wording must not come back. Read from what the page can
+  // show: its files without their comments.
+  const shownBy = (file: string) =>
+    readFileSync(join(process.cwd(), file), "utf8")
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line))
+      .map((line) => line.replace(/\s\/\/\s.*$/, ""))
+      .join("\n");
+  const olderCameraWording = (text: string) =>
+    /\b(a|the|your|of|takes?|taking|taken|these|those|no|any|more) photos?\b/i.test(
+      text
+    ) ||
+    /\bphotos? (is|are|was|were|of|taken|kept|every|each)\b/i.test(text) ||
+    /at short intervals/i.test(text) ||
+    /\$\{[^}]*photoSeconds[^}]*\}/.test(text);
+  check(
+    "the check for the older camera wording can fail",
+    olderCameraWording("Your camera takes a photo of you.") &&
+      olderCameraWording("The photos are kept privately.") &&
+      olderCameraWording("at short intervals during the test") &&
+      olderCameraWording("`one every ${plan.photoSeconds} seconds`") &&
+      !olderCameraWording('call("photo", { image })') &&
+      !olderCameraWording("const { photoSeconds } = plan;") &&
+      !olderCameraWording("You are being proctored for the whole test.")
+  );
+  const shownFiles = readdirSync(
+    join(process.cwd(), "src/components/assessment")
+  )
+    .filter((name) => /\.tsx?$/.test(name))
+    .map((name) => `src/components/assessment/${name}`)
+    .concat("src/app/careers/assessment/page.tsx");
+  check(
+    "the older camera wording is nowhere on the page",
+    shownFiles.length >= 6 &&
+      shownFiles.every((file) => !olderCameraWording(shownBy(file))) &&
+      !olderCameraWording(withCamera) &&
+      !olderCameraWording(notice.consentWords(true))
+  );
+  check(
+    "with the camera on, the rules say the candidate is proctored",
+    /\.\.\.\(plan\.camera\s*\?\s*\[\s*"You are being proctored for the whole test\. Keep your camera on and your face in the picture\.",?\s*\]\s*:\s*\[\]\)/.test(
+      shownBy("src/components/assessment/AssessmentApp.tsx")
+    )
   );
   check(
     "the address and the subject to write with are the privacy policy's own",
