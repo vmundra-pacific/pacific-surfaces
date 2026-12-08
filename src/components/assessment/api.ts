@@ -57,13 +57,15 @@ export type Action =
 
 /**
  * An answer from the route. `reason` on a "no":
- *   token        not a token that can start a test
- *   session      this browser holds no test
- *   not-ready    the question bank cannot make a paper just now
- *   running      a test is already running in this browser
- *   too-many     too many tries; wait
- *   unavailable  the CMS could not be reached
- *   network      this browser could not reach the site
+ *   token          not a token that can start a test
+ *   session        this browser holds no test
+ *   cookies        this browser did not keep the cookie a test needs
+ *   rules-changed  the rules were changed after the page showed them
+ *   not-ready      the question bank cannot make a paper just now
+ *   running        a test is already running in this browser
+ *   too-many       too many tries; wait
+ *   unavailable    the CMS could not be reached
+ *   network        this browser could not reach the site
  */
 export type Reply = {
   ok: boolean;

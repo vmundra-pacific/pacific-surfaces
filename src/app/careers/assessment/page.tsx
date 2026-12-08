@@ -10,10 +10,13 @@ import { AssessmentApp } from "@/components/assessment/AssessmentApp";
  * CMS (Hiring test, Tokens) there is nothing here to see.
  */
 export const metadata: Metadata = {
-  title: "Assessment | Pacific Surfaces",
-  description: "The assessment for candidates invited by Pacific.",
+  title: "Hiring test | Pacific Surfaces",
+  description: "The test for candidates invited by Pacific.",
   robots: { index: false, follow: false, nocache: true },
   referrer: "no-referrer",
+  // The test is taken as it is written: the browser is asked not to
+  // translate it.
+  other: { google: "notranslate" },
 };
 
 /**
@@ -23,11 +26,16 @@ export const metadata: Metadata = {
  */
 const NO_BANNER = "[data-consent-banner]{display:none!important}";
 
+/** A sideways swipe on a trackpad must not take the candidate back a page. */
+const NO_SWIPE_BACK = "html,body{overscroll-behavior-x:none}";
+
 export default function AssessmentPage() {
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: NO_BANNER }} />
-      <AssessmentApp />
+      <style dangerouslySetInnerHTML={{ __html: NO_BANNER + NO_SWIPE_BACK }} />
+      <div translate="no" className="notranslate">
+        <AssessmentApp />
+      </div>
     </>
   );
 }

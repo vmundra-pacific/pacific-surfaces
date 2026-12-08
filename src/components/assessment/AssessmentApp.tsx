@@ -10,15 +10,25 @@ import {
   type Candidate,
   type EndedBy,
   type Plan,
+  type Reply,
   type RunningState,
 } from "./api";
 import {
   AWAY_REPEAT_MS,
   browserCanRunTest,
   enterFullScreen,
+  newReportId,
   openCamera,
-  sendNote,
+  reportLeaving,
 } from "./invigilation";
+import {
+  consentWords,
+  KEPT_BY,
+  PRIVACY_EMAIL,
+  PRIVACY_PAGE,
+  PRIVACY_SUBJECT,
+  whatIsKept,
+} from "./notice";
 import { TestRunner } from "./TestRunner";
 
 /**
@@ -52,6 +62,10 @@ const WORDS: Record<string, string> = {
   "not-ready":
     "The test is not ready just now. Please tell the person who invited you.",
   "too-many": "Too many tries. Please wait a few minutes and try again.",
+  cookies:
+    "Your browser did not keep this page's cookie, which the test needs to know it is you. Allow cookies for this site, then type your token again. Your token has not been used.",
+  "rules-changed":
+    "The rules of the test were changed while you were reading them. Type your token again and read the rules as they are now. Your token has not been used.",
   unavailable: "The test could not be reached. Please try again in a moment.",
   network:
     "The test could not be reached. Check your internet connection and try again.",
@@ -71,7 +85,10 @@ function problemWith(candidate: Candidate): [keyof Candidate, string] | null {
     return ["email", "Please type a valid email address."];
   }
   if (!PHONE.test(candidate.phone.trim())) {
-    return ["phone", "Please type your phone number, digits only."];
+    return [
+      "phone",
+      "Please type your phone number, for example +91 98765 43210.",
+    ];
   }
   if (candidate.city.trim().length < 2) {
     return ["city", "Please type the city you live in."];
@@ -104,7 +121,7 @@ function Frame({
       <div className="border-b border-pacific-dark/15">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 lg:px-8">
           <PacificLogoMark className="h-7 w-auto text-pacific-dark" />
-          <p className={EYEBROW}>Assessment</p>
+          <p className={EYEBROW}>Test</p>
         </div>
       </div>
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-6 py-16 md:py-24 lg:grid-cols-[5fr_6fr] lg:gap-24 lg:px-8">
@@ -371,8 +388,9 @@ function rulesFor(plan: {
     `${plan.sections.length} sections: ${plan.sections.join(", ")}. Each has ${plan.questionsPerSection} questions and its own clock of ${plan.minutesPerSection} minutes. ${total} minutes in all.`,
     "When a section's time ends, it closes. You cannot open a section again once it is closed.",
     "The clock starts when you press Start and does not stop, even if you close the page or lose your connection.",
-    `The test runs in full screen. Leaving it, opening another tab or another program is a warning, and every ${AWAY_REPEAT_MS / 1000} seconds you stay away is one more. At ${plan.strikesAllowed} warnings the test ends by itself.`,
-    "Copy, paste and right-click are switched off.",
+    `The test runs in full screen. Leaving it, opening another tab or another program, or loading this page again is a warning, and every ${AWAY_REPEAT_MS / 1000} seconds you stay away is one more. At ${plan.strikesAllowed} warnings the test ends by itself.`,
+    "Do not press Esc during the test: it leaves full screen and counts as a warning. Close every other program before you start, so that nothing pops up over the test.",
+    "Copy, paste and right-click are switched off, and each try is recorded.",
     ...(plan.camera
       ? [
           "Your camera takes a photo of you at short intervals during the test. The photos are kept privately and seen only by Pacific's hiring team.",
@@ -404,6 +422,8 @@ function ReadyStep({
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  /** The camera was asked for and could not be opened. */
+  const [cameraFailed, setCameraFailed] = useState(false);
 
   useEffect(() => {
     const video = preview.current;
@@ -418,9 +438,12 @@ function ReadyStep({
     const opened = await openCamera();
     setAsking(false);
     onStream(opened);
+    setCameraFailed(!opened);
     if (!opened) {
       setProblem(
-        "The camera could not be turned on. Allow the camera for this page in your browser, close any other program using it, then try again."
+        resuming
+          ? "The camera could not be turned on. Continue the test now: the missing camera is recorded, and you can turn it on again from the test screen."
+          : "The camera could not be turned on. Allow the camera for this page in your browser, close any other program using it, then try again."
       );
     }
   };
@@ -436,7 +459,9 @@ function ReadyStep({
     }
   };
 
-  const cameraReady = !camera || stream !== null;
+  // A test that is already running goes on without the camera once it has
+  // been tried: the test screen shows it as stopped, and it is recorded.
+  const cameraReady = !camera || stream !== null || (resuming && cameraFailed);
 
   return (
     <div className="max-w-xl">
@@ -496,20 +521,42 @@ function ReadyStep({
       )}
 
       {!resuming && (
-        <label className="mt-10 flex cursor-pointer items-start gap-4 border-t border-pacific-dark/15 pt-8 text-base font-light leading-relaxed text-pacific-dark">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(event) => setAgreed(event.target.checked)}
-            className="mt-1 h-5 w-5 shrink-0 accent-pacific-dark"
-          />
-          <span>
-            I have read these rules and I agree to them
-            {camera
-              ? ", and to Pacific taking photos with my camera during the test and keeping them with my answers to assess my application."
-              : ", and to Pacific keeping my answers to assess my application."}
-          </span>
-        </label>
+        <div className="mt-10 border-t border-pacific-dark/15 pt-8">
+          <p className={EYEBROW}>What Pacific keeps</p>
+          <div className="mt-4 space-y-3 text-base font-light leading-relaxed text-pacific-dark/80">
+            <p>{KEPT_BY} keeps:</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {whatIsKept(camera).map((kept) => (
+                <li key={kept}>{kept}</li>
+              ))}
+            </ul>
+            <p>
+              They are used only to assess your application, and only
+              Pacific&rsquo;s hiring team sees them. How long they are kept, and
+              your rights over them, are in the{" "}
+              <a
+                href={PRIVACY_PAGE}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4 transition-colors hover:text-pacific-dark"
+              >
+                privacy policy
+              </a>{" "}
+              (it opens in a new tab). To see what is kept about you, or to have
+              it deleted, write to {PRIVACY_EMAIL} with the subject &ldquo;
+              {PRIVACY_SUBJECT}&rdquo;.
+            </p>
+          </div>
+          <label className="mt-8 flex cursor-pointer items-start gap-4 text-base font-light leading-relaxed text-pacific-dark">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(event) => setAgreed(event.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0 accent-pacific-dark"
+            />
+            <span>{consentWords(camera)}</span>
+          </label>
+        </div>
       )}
 
       {problem && (
@@ -561,6 +608,10 @@ export function AssessmentApp() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [details, setDetails] = useState<Candidate>(NO_DETAILS);
   const streamRef = useRef<MediaStream | null>(null);
+  /** The CMS has been told that this page was loaded again mid-test. */
+  const reloadTold = useRef(false);
+  /** The one name of that report, whatever is tried again. */
+  const reloadId = useRef<string | null>(null);
 
   const keepStream = useCallback((next: MediaStream | null) => {
     if (streamRef.current && streamRef.current !== next) {
@@ -604,6 +655,39 @@ export function AssessmentApp() {
     [keepStream]
   );
 
+  /** Tells the CMS, once, that this page was loaded again while a test runs. */
+  const tellReload = useCallback(async (): Promise<Reply | null> => {
+    if (reloadTold.current) return null;
+    reloadId.current ??= newReportId();
+    const reply = await reportLeaving("page-reloaded", reloadId.current);
+    if (reply) reloadTold.current = true;
+    return reply;
+  }, []);
+
+  // A page loaded again while a test runs is a leaving of the test window:
+  // the CMS is told at once, and once more for every AWAY_REPEAT_MS the
+  // candidate waits on this screen, as it is while the test screen is left.
+  const waitingToResume = phase.name === "resume";
+  useEffect(() => {
+    if (!waitingToResume) return;
+    let gone = false;
+    const told = (reply: Reply | null) => {
+      if (!gone && reply?.state?.status === "finished") {
+        finished(reply.state.endedBy);
+      }
+    };
+    void tellReload().then(told);
+    const waiting = window.setInterval(() => {
+      void (
+        reloadTold.current ? reportLeaving("window-left") : tellReload()
+      ).then(told);
+    }, AWAY_REPEAT_MS);
+    return () => {
+      gone = true;
+      window.clearInterval(waiting);
+    };
+  }, [waitingToResume, tellReload, finished]);
+
   const NO_FULL_SCREEN =
     "Your browser did not go into full screen. Please allow it, or use Chrome or Edge on a computer, and press the button again.";
 
@@ -625,7 +709,7 @@ export function AssessmentApp() {
     return (
       <Frame
         step={0}
-        title="Engineering assessment"
+        title="Hiring test"
         lead="A timed test of logic, basic English, and qualitative and quantitative reasoning, for candidates invited by Pacific."
       >
         <TokenStep
@@ -680,10 +764,13 @@ export function AssessmentApp() {
           onStream={keepStream}
           onBegin={async () => {
             if (!(await enterFullScreen())) return NO_FULL_SCREEN;
+            // `shown` is the plan these rules were written from: the
+            // test does not start if it was changed since.
             const reply = await call("start", {
               token,
               candidate,
               consent: true,
+              shown: plan,
             });
             if (reply.ok && reply.state) {
               if (reply.state.status === "finished") {
@@ -706,8 +793,12 @@ export function AssessmentApp() {
               });
               return null;
             }
-            if (reply.reason === "token") {
-              setPhase({ name: "token", message: WORDS.token });
+            if (
+              reply.reason === "token" ||
+              reply.reason === "cookies" ||
+              reply.reason === "rules-changed"
+            ) {
+              setPhase({ name: "token", message: WORDS[reply.reason] });
               return null;
             }
             return wordsFor(reply.reason);
@@ -723,7 +814,11 @@ export function AssessmentApp() {
       <Frame
         step={null}
         title="Your test is still running."
-        lead="The clock did not stop while this page was closed. Turn your camera on and continue at once."
+        lead={`The clock did not stop while this page was closed. Loading the page again counts as a warning, and so does every ${AWAY_REPEAT_MS / 1000} seconds you wait on this screen. ${
+          state.camera
+            ? "Turn your camera on and continue at once."
+            : "Continue at once."
+        }`}
       >
         <ReadyStep
           rules={[]}
@@ -733,12 +828,15 @@ export function AssessmentApp() {
           onStream={keepStream}
           onBegin={async () => {
             if (!(await enterFullScreen())) return NO_FULL_SCREEN;
+            // The CMS was told of the reload when this screen opened. If
+            // that did not reach it, it is told now, before a question
+            // shows; what it then says of the test already holds the count.
+            await tellReload();
             const reply = await call("state");
             if (reply.ok && reply.state) {
               if (reply.state.status === "finished") {
                 finished(reply.state.endedBy);
               } else {
-                sendNote("page-reloaded");
                 setPhase({ name: "test", state: reply.state });
               }
               return null;

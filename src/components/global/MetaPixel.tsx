@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { META_PIXEL_ID, trackMetaEvent } from "@/lib/meta-pixel";
 import { CONSENT_EVENT, readConsent, type Consent } from "@/lib/consent";
+import { noTagsOn } from "@/lib/no-tags";
 
 /**
  * Meta (Facebook) Pixel.
@@ -34,7 +35,8 @@ export default function MetaPixel() {
   const [allowed, setAllowed] = useState(false);
   useEffect(() => {
     if (readConsent() === "granted") setAllowed(true);
-    const onChoice = (e: Event) => setAllowed((e as CustomEvent<Consent>).detail === "granted");
+    const onChoice = (e: Event) =>
+      setAllowed((e as CustomEvent<Consent>).detail === "granted");
     window.addEventListener(CONSENT_EVENT, onChoice);
     return () => window.removeEventListener(CONSENT_EVENT, onChoice);
   }, []);
@@ -44,8 +46,11 @@ export default function MetaPixel() {
   // StrictMode double-invoke in dev a no-op — the path hasn't changed.
   const lastPath = useRef<string | null>(null);
 
+  // Not on the pages that load no tags (lib/no-tags), whatever was chosen.
+  const off = noTagsOn(pathname);
+
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || off) return;
     if (lastPath.current === pathname) return;
     const isFirstRender = lastPath.current === null;
     lastPath.current = pathname;
@@ -53,9 +58,9 @@ export default function MetaPixel() {
     // Via the helper so a throw inside fbq can't escape the effect and
     // take out the page through the nearest error boundary.
     trackMetaEvent("PageView");
-  }, [pathname, allowed]);
+  }, [pathname, allowed, off]);
 
-  if (!allowed) return null;
+  if (!allowed || off) return null;
 
   return (
     <>

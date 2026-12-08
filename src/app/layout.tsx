@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
-import Script from "next/script";
 import "./globals.css";
 // TEMPORARY brand test — black & white + Hubot Sans. Delete this line and
 // src/app/bw-temp.css to restore the navy and Inter.
 import "./bw-temp.css";
 import BwTempSections from "./bw-temp-sections";
 import GlobalDustMount from "@/components/global/GlobalDustMount";
+import GoogleAnalytics from "@/components/global/GoogleAnalytics";
 import MetaPixel from "@/components/global/MetaPixel";
 import { ConsentBanner } from "@/components/global/ConsentBanner";
 import { CONSENT_DEFAULTS_SCRIPT } from "@/lib/consent";
+import { NO_TAGS_GUARD_JS } from "@/lib/no-tags";
 import { REGION_BOOT_SCRIPT } from "@/lib/region";
 import { TRANSLATE_WARMUP_SCRIPT } from "@/lib/site-translate";
 import { safeJsonLd } from "@/lib/escape";
@@ -128,10 +129,12 @@ export default function RootLayout({
           Manager and the Google tag it pulls in ran ~600 ms of long tasks
           (on a 4x-slowed phone) just as visitors start tapping, which is
           what pushed INP over 200 ms.
+          Not on the pages that load no tags (lib/no-tags): there the
+          snippet stops at its first line.
         */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+            __html: `(function(w,d,s,l,i){if(${NO_TAGS_GUARD_JS})return;w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});function go(){var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}
@@ -198,28 +201,8 @@ if(d.readyState==='complete')later();else w.addEventListener('load',later,{once:
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(siteGraph()) }}
         />
-        {/*
-          Google Analytics 4. gtag.js loads from googletagmanager.com
-          (Google's preferred delivery), then the inline init script
-          wires the page view + future custom events.
-        */}
-        {/* lazyOnload: GA waits for idle — keeps gtag off the critical path. Trade-off: sub-second bounces may go uncounted.
-            Note (2026-10-24): Tag Manager also loads this same Google tag
-            (gtag/js?id=G-7PXLT12ML9&cx=c&gtm=…), so GA loads twice — ~270 ms
-            of phone main-thread work and likely double page views. The owner
-            will decide whether to drop this direct copy. */}
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-          strategy="lazyOnload"
-        />
-        <Script id="ga-init" strategy="lazyOnload">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${GA_MEASUREMENT_ID}');
-          `}
-        </Script>
+        {/* Google Analytics 4: see components/global/GoogleAnalytics. */}
+        <GoogleAnalytics measurementId={GA_MEASUREMENT_ID} />
         {/*
           Meta Pixel. Self-contained client component so it can re-fire
           PageView on App Router soft navigations — see MetaPixel.tsx.

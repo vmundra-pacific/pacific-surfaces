@@ -576,8 +576,9 @@ export type HiringTestAnswer =
  * Calls one hiring-test door: `POST ${CMS_URL}/api/hiring-test/<action>`
  * with a JSON body. Every door may safely be called twice with the same
  * body (the CMS answers the second call like the first), so the one more
- * try `postSigned` makes after a failure never starts a second test or
- * counts a warning twice.
+ * try `postSigned` makes after a failure never starts a second test. A
+ * warning is counted once because the page gives each one an id, which is
+ * in the body of every try.
  *
  * Gives the CMS's answer, `{"ok": true, ...}` or `{"ok": false,
  * "reason"}`, or the field a 400 names; throws a `CmsFormError` on

@@ -12,12 +12,14 @@
  *
  * Actions, each a JSON body:
  *   check         { token }                       is this token usable?
- *   start         { token, candidate, consent }   uses the token, starts the clock
+ *   start         { token, candidate, consent, shown }
+ *                                                 uses the token, starts the clock;
+ *                                                 `shown` is the plan the page showed
  *   state         {}                              where the test stands
  *   answer        { question, option }            saves one answer
  *   next-section  { from }                        closes a section early
  *   finish        {}                              hands the test in
- *   event         { kind }                        something the invigilation saw
+ *   event         { kind, id }                    something the invigilation saw
  *   photo         { image }                       one camera picture (base64 JPEG)
  *
  * Required env vars: CMS_URL and CMS_FORMS_SECRET.
@@ -30,6 +32,7 @@ import {
   CmsFormError,
   type HiringTestAction,
 } from "@/cms/forms";
+import { sessionCookie } from "@/lib/hiring-test-session";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -37,10 +40,9 @@ export const dynamic = "force-dynamic";
 // Up to two tries of the CMS, 12 seconds each (src/cms/forms.ts).
 export const maxDuration = 30;
 
-const SESSION_COOKIE = "ps_test_session";
+/** The cookie that holds the session key: see lib/hiring-test-session. */
+const SESSION_COOKIE = sessionCookie(process.env.NODE_ENV === "production");
 const SESSION_SHAPE = /^[0-9a-f]{64}$/;
-/** Longer than any test the CMS allows; the cookie is useless once the test ends. */
-const SESSION_SECONDS = 12 * 60 * 60;
 
 /** The largest body taken, in bytes: a photo is a 200 KB JPEG as base64. */
 const MAX_BYTES: Record<HiringTestAction, number> = {
@@ -55,13 +57,19 @@ const MAX_BYTES: Record<HiringTestAction, number> = {
 };
 
 /**
- * Typing a token: 30 tries in ten minutes from one address. A token has
- * about 59 bits, so this is to stop a script, not a guess; several
- * candidates sitting in one office share an address, so it is not lower.
+ * Typing a token, and starting: 300 tries of each in ten minutes from one
+ * address. A token has about 59 bits, so this is to stop a script, not a
+ * guess. A whole hall of candidates behind one address must be able to
+ * start together, and the two are counted apart, so people still typing
+ * tokens never use up the tries of people ready to begin.
  */
-const TOKEN_LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 };
-/** Everything else: far above what a roomful of candidates' pages send. */
-const CALL_LIMIT = { limit: 3000, windowMs: 5 * 60 * 1000 };
+const TOKEN_LIMIT = { limit: 300, windowMs: 10 * 60 * 1000 };
+/**
+ * Everything else. One candidate's page sends about 50 calls in five
+ * minutes (where the test stands, answers, photos), so this is a hall of
+ * about 240 behind one address.
+ */
+const CALL_LIMIT = { limit: 12_000, windowMs: 5 * 60 * 1000 };
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -85,15 +93,7 @@ function sameOrigin(req: NextRequest): boolean {
 }
 
 function keepSession(res: NextResponse, session: string): NextResponse {
-  res.cookies.set({
-    name: SESSION_COOKIE,
-    value: session,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/api/hiring-test",
-    maxAge: SESSION_SECONDS,
-  });
+  res.cookies.set({ ...SESSION_COOKIE, value: session });
   return res;
 }
 
@@ -133,7 +133,7 @@ const PASSED_ON: Partial<Record<HiringTestAction, readonly string[]>> = {
   answer: ["question", "option"],
   "next-section": ["from"],
   finish: [],
-  event: ["kind"],
+  event: ["kind", "id"],
   photo: ["image"],
 };
 
@@ -150,14 +150,14 @@ export async function POST(
   }
 
   const ip = getClientIp(req);
-  const opening = action === "check" || action === "start";
-  const limit = opening
-    ? rateLimit(
-        `hiring-test-token:${ip}`,
-        TOKEN_LIMIT.limit,
-        TOKEN_LIMIT.windowMs
-      )
-    : rateLimit(`hiring-test:${ip}`, CALL_LIMIT.limit, CALL_LIMIT.windowMs);
+  const limit =
+    action === "check" || action === "start"
+      ? rateLimit(
+          `hiring-test-${action}:${ip}`,
+          TOKEN_LIMIT.limit,
+          TOKEN_LIMIT.windowMs
+        )
+      : rateLimit(`hiring-test:${ip}`, CALL_LIMIT.limit, CALL_LIMIT.windowMs);
   if (!limit.allowed) {
     return NextResponse.json(
       { ok: false, reason: "too-many" },
@@ -174,7 +174,7 @@ export async function POST(
   const body = await readBody(req, MAX_BYTES[action]);
   if (!body) return answer({ ok: false, error: "invalid", field: null }, 400);
 
-  const kept = req.cookies.get(SESSION_COOKIE)?.value ?? "";
+  const kept = req.cookies.get(SESSION_COOKIE.name)?.value ?? "";
   const cookie = SESSION_SHAPE.test(kept) ? kept : null;
 
   try {
@@ -206,12 +206,19 @@ export async function POST(
     }
 
     if (action === "start") {
-      const session = cookie ?? newSession();
+      // The key was set when the token was checked. A browser that did
+      // not keep it would not keep one made now either, and its test
+      // would start with nobody able to answer it. So nothing starts,
+      // and the token stays unused.
+      if (!cookie) return answer({ ok: false, reason: "cookies" });
+      // `shown` is the plan the page showed this candidate. The CMS
+      // starts nothing under rules that were changed since.
       const result = await callHiringTestDoor("start", {
         token: body.token,
-        session,
+        session: cookie,
         candidate: body.candidate,
         consent: body.consent,
+        shown: body.shown,
       });
       if (result.kind === "invalid") {
         return answer(
@@ -219,7 +226,7 @@ export async function POST(
           400
         );
       }
-      return keepSession(answer(result.body), session);
+      return keepSession(answer(result.body), cookie);
     }
 
     if (!cookie) return answer({ ok: false, reason: "session" });

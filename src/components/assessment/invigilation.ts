@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { call, type EndedBy } from "./api";
+import { call, type EndedBy, type Reply } from "./api";
 
 /**
  * The hiring test's invigilation, as far as a web page can see:
@@ -15,6 +15,9 @@ import { call, type EndedBy } from "./api";
  *
  * Everything is written into the result in the CMS. A page cannot see a
  * phone or a person beside the candidate: the camera photos are for that.
+ *
+ * The screen is asked to stay awake during the test, so a candidate who
+ * works a sum on paper is not counted as away when the display dims.
  */
 
 /** Reports of one absence that arrive together count once (the CMS does the same). */
@@ -36,8 +39,7 @@ type NoteKind =
   | "shortcut"
   | "camera-off"
   | "camera-on"
-  | "second-screen"
-  | "page-reloaded";
+  | "second-screen";
 
 const wait = (ms: number) =>
   new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -67,6 +69,37 @@ function isBlockedKey(event: KeyboardEvent): boolean {
 
 export function sendNote(kind: NoteKind): void {
   void call("event", { kind });
+}
+
+/** A name for one report, made afresh for each: 32 hex characters. */
+export function newReportId(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    ""
+  );
+}
+
+/**
+ * Tells the CMS of one leaving of the test window. `page-reloaded` is the
+ * page being loaded again while a test runs, which is a leaving too. Tried
+ * up to three times, and every try carries the same id, so the CMS counts
+ * the leaving once however many tries reach it. Gives the CMS's answer, or
+ * null when none came.
+ */
+export async function reportLeaving(
+  kind: StrikeKind | "page-reloaded",
+  id: string = newReportId()
+): Promise<Reply | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const reply = await call("event", { kind, id });
+    if (reply.ok) return reply;
+    if (reply.reason !== "network" && reply.reason !== "unavailable") {
+      return null;
+    }
+    await wait(1_500);
+  }
+  return null;
 }
 
 export async function enterFullScreen(): Promise<boolean> {
@@ -118,18 +151,10 @@ export function useInvigilation({
     const now = Date.now();
     if (now - lastStrike.current < gap) return;
     lastStrike.current = now;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const reply = await call("event", { kind });
-      if (reply.ok) {
-        if (typeof reply.strikes === "number") setStrikes(reply.strikes);
-        if (reply.state?.status === "finished") {
-          ended.current(reply.state.endedBy);
-        }
-        return;
-      }
-      if (reply.reason !== "network" && reply.reason !== "unavailable") return;
-      await wait(1_500);
-    }
+    const reply = await reportLeaving(kind);
+    if (!reply) return;
+    if (typeof reply.strikes === "number") setStrikes(reply.strikes);
+    if (reply.state?.status === "finished") ended.current(reply.state.endedBy);
   }, []);
 
   useEffect(() => {
@@ -173,6 +198,32 @@ export function useInvigilation({
       if (outside) void strike(outside, AWAY_REPEAT_MS);
     }, 1_000);
 
+    // The screen is asked to stay on. A browser lets go of this when the
+    // page is hidden, so it is asked again each time the page shows.
+    let awake: { release: () => Promise<void> } | null = null;
+    let over = false;
+    const stayAwake = () => {
+      const lock = (
+        navigator as Navigator & {
+          wakeLock?: {
+            request: (type: "screen") => Promise<typeof awake>;
+          };
+        }
+      ).wakeLock;
+      if (!lock || document.hidden) return;
+      lock
+        .request("screen")
+        .then((held) => {
+          if (over) void held?.release().catch(() => undefined);
+          else awake = held;
+        })
+        .catch(() => undefined);
+    };
+    stayAwake();
+    const onShown = () => {
+      if (!document.hidden) stayAwake();
+    };
+
     // Chromium tells a page when a second screen is connected.
     const screenInfo = window.screen as Screen &
       Partial<Pick<EventTarget, "addEventListener" | "removeEventListener">> & {
@@ -185,6 +236,7 @@ export function useInvigilation({
 
     document.addEventListener("fullscreenchange", onFullScreen);
     document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", onShown);
     window.addEventListener("blur", onBlur);
     document.addEventListener("copy", onCopy);
     document.addEventListener("cut", onCut);
@@ -196,8 +248,11 @@ export function useInvigilation({
     screenInfo.addEventListener?.("change", onScreens);
     return () => {
       window.clearInterval(watch);
+      over = true;
+      void awake?.release().catch(() => undefined);
       document.removeEventListener("fullscreenchange", onFullScreen);
       document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", onShown);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("copy", onCopy);
       document.removeEventListener("cut", onCut);
@@ -307,11 +362,35 @@ export async function openCamera(): Promise<MediaStream | null> {
   }
 }
 
-/** Can this browser run the test at all? Full screen is what phones lack. */
+/**
+ * A phone or a tablet: by what the browser says it is, or a touch screen
+ * with nothing else to point with (no mouse, no trackpad). A laptop that
+ * also has a touch screen is a computer.
+ */
+function isPhoneOrTablet(): boolean {
+  const browser = navigator as Navigator & {
+    userAgentData?: { mobile?: boolean };
+  };
+  if (browser.userAgentData?.mobile === true) return true;
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return true;
+  if (navigator.maxTouchPoints === 0) return false;
+  if (typeof window.matchMedia !== "function") return false;
+  return (
+    !window.matchMedia("(any-pointer: fine)").matches &&
+    !window.matchMedia("(any-hover: hover)").matches
+  );
+}
+
+/**
+ * Can this browser run the test at all? It needs full screen, and a
+ * computer: on a phone the screen switching itself off, or a swipe from
+ * the edge, would count as leaving the test.
+ */
 export function browserCanRunTest(): boolean {
   return (
     typeof document !== "undefined" &&
     document.fullscreenEnabled === true &&
-    typeof document.documentElement.requestFullscreen === "function"
+    typeof document.documentElement.requestFullscreen === "function" &&
+    !isPhoneOrTablet()
   );
 }

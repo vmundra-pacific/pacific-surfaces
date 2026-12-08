@@ -37,6 +37,9 @@ const EYEBROW =
 
 const GRAIN = `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`;
 
+const OFFLINE_WORDS =
+  "The connection is lost. The clock is still running. Answers you give now are saved only if the connection is back before this section's time ends.";
+
 const wait = (ms: number) =>
   new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
@@ -70,6 +73,8 @@ export function TestRunner({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [confirming, setConfirming] = useState(false);
   const [moving, setMoving] = useState(false);
+  /** Closing was asked for while an answer could not be saved. */
+  const [unsaved, setUnsaved] = useState(false);
   const [offline, setOffline] = useState(false);
   const [lostSession, setLostSession] = useState(false);
   const [cameraBusy, setCameraBusy] = useState(false);
@@ -114,8 +119,12 @@ export function TestRunner({
         setConfirming(false);
         window.scrollTo({ top: 0 });
       }
-      deadlineRef.current = Date.now() + next.section.msLeft;
+      // The clock on the screen is read at the same moment as the time
+      // left is taken, so it never shows a second more than there is.
+      const at = Date.now();
+      deadlineRef.current = at + next.section.msLeft;
       setDeadline(deadlineRef.current);
+      setNow(at);
       setStrikes(next.strikes);
       setState(next);
     },
@@ -163,10 +172,9 @@ export function TestRunner({
           if (pending.current.get(question) === option) {
             pending.current.delete(question);
           }
-          if (reply.saved === false && reply.state) {
-            pending.current.clear();
-            apply(reply.state);
-          }
+          // Not taken (its section is over): the page is shown where the
+          // test stands. Answers waiting for the section now open stay.
+          if (reply.saved === false && reply.state) apply(reply.state);
         } else if (reply.reason === "session") {
           pending.current.clear();
           setLostSession(true);
@@ -199,11 +207,18 @@ export function TestRunner({
   const moveOn = async () => {
     if (moving) return;
     setMoving(true);
+    setUnsaved(false);
     const from = sectionIndex.current;
     const started = Date.now();
     while (pending.current.size > 0 && Date.now() - started < 6_000) {
       void flush();
       await wait(200);
+    }
+    // A section is never closed over an answer that is not saved yet.
+    if (pending.current.size > 0 && sectionIndex.current === from) {
+      setMoving(false);
+      setUnsaved(true);
+      return;
     }
     const reply = await call("next-section", { from });
     setMoving(false);
@@ -298,13 +313,14 @@ export function TestRunner({
           </div>
         </div>
         {(offline || (state.camera && cameraLost)) && (
-          <div className="bg-pacific-dark text-white">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3 text-sm font-light lg:px-8">
+          <div className="relative bg-pacific-dark text-white">
+            <div
+              className="pointer-events-none absolute inset-0 opacity-[0.03]"
+              style={{ backgroundImage: GRAIN }}
+            />
+            <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3 text-sm font-light lg:px-8">
               {offline ? (
-                <p role="alert">
-                  The connection is lost. The clock is still running. Your
-                  answers will be saved as soon as the connection is back.
-                </p>
+                <p role="alert">{OFFLINE_WORDS}</p>
               ) : (
                 <>
                   <p role="alert">
@@ -389,7 +405,7 @@ export function TestRunner({
 
         {/* The question on screen. */}
         {question && (
-          <section aria-label={`Question ${current + 1}`}>
+          <div role="group" aria-label={`Question ${current + 1}`}>
             <p className={EYEBROW}>
               Question{" "}
               <span className="tabular-nums">
@@ -459,11 +475,17 @@ export function TestRunner({
                   </MagneticButton>
                 )}
               </div>
-              <MagneticButton size="sm" onClick={() => setConfirming(true)}>
+              <MagneticButton
+                size="sm"
+                onClick={() => {
+                  setUnsaved(false);
+                  setConfirming(true);
+                }}
+              >
                 {lastSection ? "Submit test" : "Finish section"}
               </MagneticButton>
             </div>
-          </section>
+          </div>
         )}
       </div>
 
@@ -489,11 +511,20 @@ export function TestRunner({
                 ? "Once you submit, the test is over."
                 : "Once you close this section you cannot open it again, and the next section's clock starts at once."}
             </p>
+            {unsaved && (
+              <p role="alert" className="mt-4 text-base font-light">
+                Your last answer is not saved yet, so nothing was closed. Check
+                your connection and press the button again in a moment.
+              </p>
+            )}
             <div className="mt-8 flex flex-wrap gap-3">
               <MagneticButton
                 variant="outline"
                 size="sm"
-                onClick={() => setConfirming(false)}
+                onClick={() => {
+                  setConfirming(false);
+                  setUnsaved(false);
+                }}
                 disabled={moving}
               >
                 Keep working
@@ -526,6 +557,12 @@ export function TestRunner({
                 ? "Handing in your test."
                 : "Opening the next section."}
             </p>
+            {offline && (
+              <p role="alert" className="mt-6 text-base font-light">
+                The connection is lost. The clock is still running. This screen
+                moves on as soon as the connection is back.
+              </p>
+            )}
           </div>
         </div>
       )}

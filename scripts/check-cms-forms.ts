@@ -25,7 +25,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import Module from "node:module";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import authConfig from "../src/auth.config";
 import { READ_TIMEOUT_MS } from "../src/cms/client";
@@ -1209,6 +1209,7 @@ async function checkHiringTest(): Promise<void> {
       body: (await response.json()) as Record<string, unknown>,
       cookie: response.headers.get("set-cookie") ?? "",
       cache: response.headers.get("cache-control"),
+      retryAfter: response.headers.get("retry-after"),
     };
   };
 
@@ -1287,6 +1288,7 @@ async function checkHiringTest(): Promise<void> {
       token: "K7QM-2XRP-9DHT",
       candidate,
       consent: true,
+      shown: PLAN,
       session: "f".repeat(64),
       strikes: 0,
     },
@@ -1297,18 +1299,53 @@ async function checkHiringTest(): Promise<void> {
     state: RUNNING,
   });
   same(
-    "start: the CMS is sent the token, the cookie's key, the details and the consent, nothing else",
+    "start: the CMS is sent the token, the cookie's key, the details, the consent and the rules the page showed, nothing else",
     sent(before),
     {
       token: "K7QM-2XRP-9DHT",
       session,
       candidate,
       consent: true,
+      shown: PLAN,
     }
   );
   check(
     "start: the same key is kept",
     started.cookie.includes(`ps_test_session=${session};`)
+  );
+  script.set("/api/hiring-test/start", [
+    { status: 200, body: { ok: false, reason: "rules-changed" } },
+  ]);
+  same(
+    "start: rules changed since the page showed them are told to the page",
+    (
+      await post(
+        "start",
+        { token: "K7QM-2XRP-9DHT", candidate, consent: true, shown: PLAN },
+        { cookie: session }
+      )
+    ).body,
+    { ok: false, reason: "rules-changed" }
+  );
+
+  // start: a browser that did not keep the key starts nothing.
+  before = seen.length;
+  const noKey = await post("start", {
+    token: "K7QM-2XRP-9DHT",
+    candidate,
+    consent: true,
+    shown: PLAN,
+  });
+  same(
+    "start: without the key from the cookie nothing starts, and the page is told why",
+    noKey.body,
+    { ok: false, reason: "cookies" }
+  );
+  same("start: no key is made then", noKey.cookie, "");
+  same(
+    "start: and the CMS is not asked, so the token stays unused",
+    seen.length,
+    before
   );
 
   // In the test: nothing without the cookie; only the named values go on.
@@ -1349,11 +1386,17 @@ async function checkHiringTest(): Promise<void> {
     { status: 200, body: { ok: true, strikes: 1 } },
   ]);
   before = seen.length;
-  await post("event", { kind: "tab-hidden", strikes: 0 }, { cookie: session });
-  same("event: the CMS is sent the key and the kind only", sent(before), {
-    session,
-    kind: "tab-hidden",
-  });
+  const reportId = "0123456789abcdef0123456789abcdef";
+  await post(
+    "event",
+    { kind: "tab-hidden", id: reportId, strikes: 0 },
+    { cookie: session }
+  );
+  same(
+    "event: the CMS is sent the key, the kind and the report's own id, nothing else",
+    sent(before),
+    { session, kind: "tab-hidden", id: reportId }
+  );
 
   // A test running in this browser is not replaced by a new token.
   script.set("/api/hiring-test/state", [
@@ -1413,19 +1456,392 @@ async function checkHiringTest(): Promise<void> {
     [400, { ok: false, error: "invalid", field: "image" }]
   );
 
-  // Typing tokens is limited per address.
+  // Typing a token, and starting, are limited per address: 300 of each
+  // in ten minutes, each on its own count, and apart from the calls of a
+  // test that is running.
   script.set("/api/hiring-test/check", [
     { status: 200, body: { ok: false, reason: "token" } },
   ]);
-  let last = 0;
-  for (let attempt = 0; attempt < 31; attempt += 1) {
-    last = (await post("check", { token: "x" }, { ip: "198.51.100.250" }))
-      .status;
+  script.set("/api/hiring-test/start", [
+    { status: 200, body: { ok: false, reason: "token" } },
+  ]);
+  script.set("/api/hiring-test/state", [
+    { status: 200, body: { ok: true, state: RUNNING } },
+  ]);
+  const start = { token: "x", candidate, consent: true, shown: PLAN };
+  const typing = "198.51.100.250";
+  let taken = 0;
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    const reply = await post("check", { token: "x" }, { ip: typing });
+    if (reply.status === 200) taken += 1;
   }
   same(
-    "the 31st token typed from one address in ten minutes is refused (429)",
-    last,
+    "300 tokens typed from one address in ten minutes are looked at",
+    taken,
+    300
+  );
+  before = seen.length;
+  const tooMany = await post("check", { token: "x" }, { ip: typing });
+  same(
+    "the 301st is refused (429)",
+    [tooMany.status, tooMany.body],
+    [429, { ok: false, reason: "too-many" }]
+  );
+  check(
+    "and is told when to try again, within the ten minutes",
+    Number(tooMany.retryAfter) >= 1 && Number(tooMany.retryAfter) <= 600,
+    `Retry-After ${tooMany.retryAfter}`
+  );
+  same("and does not reach the CMS", seen.length, before);
+  same(
+    "people still typing tokens do not use up the tries of those ready to start",
+    (await post("start", start, { ip: typing, cookie: session })).status,
+    200
+  );
+  same(
+    "nor the calls of a test that is running",
+    (await post("state", {}, { ip: typing, cookie: session })).status,
+    200
+  );
+  const starting = "198.51.100.251";
+  taken = 0;
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    const reply = await post("start", start, { ip: starting, cookie: session });
+    if (reply.status === 200) taken += 1;
+  }
+  same("300 starts from one address in ten minutes are passed on", taken, 300);
+  same(
+    "the 301st start is refused (429)",
+    (await post("start", start, { ip: starting, cookie: session })).status,
     429
+  );
+  same(
+    "and a token can still be typed from that address",
+    (await post("check", { token: "x" }, { ip: starting })).status,
+    200
+  );
+  same(
+    "another address is not held back by either",
+    (await post("check", { token: "x" }, { ip: "198.51.100.252" })).status,
+    200
+  );
+
+  // The cookie that holds the key.
+  const { sessionCookie } = await import("../src/lib/hiring-test-session");
+  const setCookieFor = (secure: boolean): string => {
+    const res = NextResponse.json({});
+    res.cookies.set({ ...sessionCookie(secure), value: "k" });
+    return res.headers.get("set-cookie") ?? "";
+  };
+  const live = setCookieFor(true);
+  check(
+    "on the live site the cookie belongs to this host alone: the __Host- name, HTTPS only, the whole host, no Domain",
+    /^__Host-ps_test_session=k;/.test(live) &&
+      /; Secure(;|$)/i.test(live) &&
+      /; Path=\/(;|$)/i.test(live) &&
+      !/Domain=/i.test(live),
+    live
+  );
+  check(
+    "there too the page's scripts cannot read it and no other site is sent it",
+    /; HttpOnly(;|$)/i.test(live) && /; SameSite=strict(;|$)/i.test(live),
+    live
+  );
+  check(
+    "it lasts 12 hours, longer than any test",
+    /; Max-Age=43200(;|$)/i.test(live),
+    live
+  );
+  const local = setCookieFor(false);
+  check(
+    "on this machine (no HTTPS) it has the plain name, for the test's route only",
+    /^ps_test_session=k;/.test(local) &&
+      /; Path=\/api\/hiring-test(;|$)/i.test(local) &&
+      !/; Secure/i.test(local) &&
+      /; HttpOnly(;|$)/i.test(local),
+    local
+  );
+  // The moment it runs out is the one thing that differs between two cookies.
+  const shapeOf = (cookie: string): string =>
+    cookie.replace(/=[0-9a-f]{64};/, "=k;").replace(/ Expires=[^;]+;/i, "");
+  same(
+    "the route sets the cookie as that rule gives it",
+    shapeOf(checked.cookie),
+    shapeOf(local)
+  );
+  const routeSource = readFileSync(
+    join(process.cwd(), "src/app/api/hiring-test/[action]/route.ts"),
+    "utf8"
+  );
+  check(
+    "and by whether it runs as the live site",
+    routeSource.includes('sessionCookie(process.env.NODE_ENV === "production")')
+  );
+
+  // The page loads no analytics and no advertising tags.
+  const { NO_TAGS_GUARD_JS, noTagsOn } = await import("../src/lib/no-tags");
+  check(
+    "the test's page is one that loads no tags, with or without a slash at its end",
+    noTagsOn("/careers/assessment") && noTagsOn("/careers/assessment/")
+  );
+  check(
+    "no other page is",
+    ["/", "/careers", "/careers/", "/careers/assessment/x", "", null].every(
+      (path) => !noTagsOn(path)
+    )
+  );
+  const guard = new Function("w", `return ${NO_TAGS_GUARD_JS}`) as (w: {
+    location: { pathname: string };
+  }) => boolean;
+  same(
+    "Tag Manager's snippet asks the same question of the address",
+    [
+      "/careers/assessment",
+      "/careers/assessment/",
+      "/careers",
+      "/",
+      "/careers/assessment/x",
+    ].map((pathname) => guard({ location: { pathname } })),
+    [true, true, false, false, false]
+  );
+  const layoutSource = readFileSync(
+    join(process.cwd(), "src/app/layout.tsx"),
+    "utf8"
+  );
+  check(
+    "and stops at its first line there, before anything is loaded",
+    layoutSource.includes(
+      "(function(w,d,s,l,i){if(${NO_TAGS_GUARD_JS})return;w[l]=w[l]||[]"
+    )
+  );
+  check(
+    "the layout loads Google Analytics and the Meta Pixel only through the parts that leave themselves out",
+    !/connect\.facebook\.net|googletagmanager\.com\/gtag/.test(layoutSource) &&
+      layoutSource.includes("<GoogleAnalytics ") &&
+      layoutSource.includes("<MetaPixel />")
+  );
+  for (const file of [
+    "src/components/global/GoogleAnalytics.tsx",
+    "src/components/global/MetaPixel.tsx",
+  ]) {
+    const source = readFileSync(join(process.cwd(), file), "utf8");
+    check(
+      `${file} leaves itself out on those pages`,
+      /noTagsOn\(pathname\)/.test(source)
+    );
+  }
+
+  // Only a computer can take the test.
+  const { browserCanRunTest } =
+    await import("../src/components/assessment/invigilation");
+  type Device = {
+    name: string;
+    runs: boolean;
+    fullScreen?: boolean;
+    userAgent: string;
+    saysMobile?: boolean;
+    touchPoints: number;
+    finePointer: boolean;
+    hover: boolean;
+  };
+  const CHROME = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0";
+  const SAFARI = "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6";
+  const DEVICES: Device[] = [
+    {
+      name: "a Windows laptop",
+      runs: true,
+      userAgent: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${CHROME} Safari/537.36`,
+      saysMobile: false,
+      touchPoints: 0,
+      finePointer: true,
+      hover: true,
+    },
+    {
+      name: "a Windows laptop with a touch screen",
+      runs: true,
+      userAgent: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${CHROME} Safari/537.36 Edg/131.0.0.0`,
+      saysMobile: false,
+      touchPoints: 10,
+      finePointer: true,
+      hover: true,
+    },
+    {
+      name: "a MacBook",
+      runs: true,
+      userAgent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${SAFARI} Safari/605.1.15`,
+      touchPoints: 0,
+      finePointer: true,
+      hover: true,
+    },
+    {
+      name: "a desktop with no mouse plugged in",
+      runs: true,
+      userAgent: `Mozilla/5.0 (X11; Linux x86_64) ${CHROME} Safari/537.36`,
+      saysMobile: false,
+      touchPoints: 0,
+      finePointer: false,
+      hover: false,
+    },
+    {
+      name: "a computer whose browser has no full screen",
+      runs: false,
+      fullScreen: false,
+      userAgent: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${CHROME} Safari/537.36`,
+      saysMobile: false,
+      touchPoints: 0,
+      finePointer: true,
+      hover: true,
+    },
+    {
+      name: "an Android phone that says it is one",
+      runs: false,
+      userAgent: `Mozilla/5.0 (X11; Linux x86_64) ${CHROME} Safari/537.36`,
+      saysMobile: true,
+      touchPoints: 5,
+      finePointer: true,
+      hover: true,
+    },
+    {
+      name: "an Android phone, by its browser's name alone",
+      runs: false,
+      userAgent:
+        "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0",
+      touchPoints: 0,
+      finePointer: true,
+      hover: true,
+    },
+    {
+      name: "an Android phone set to ask for the desktop site",
+      runs: false,
+      userAgent: `Mozilla/5.0 (X11; Linux x86_64) ${CHROME} Safari/537.36`,
+      saysMobile: false,
+      touchPoints: 5,
+      finePointer: false,
+      hover: false,
+    },
+    {
+      name: "an Android tablet",
+      runs: false,
+      userAgent: `Mozilla/5.0 (Linux; Android 10; K) ${CHROME} Safari/537.36`,
+      saysMobile: false,
+      touchPoints: 10,
+      finePointer: true,
+      hover: true,
+    },
+    {
+      name: "an iPad that says it is a Mac",
+      runs: false,
+      userAgent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${SAFARI} Safari/605.1.15`,
+      touchPoints: 5,
+      finePointer: false,
+      hover: false,
+    },
+    {
+      name: "an iPhone",
+      runs: false,
+      fullScreen: false,
+      userAgent: `Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) ${SAFARI} Mobile/15E148 Safari/604.1`,
+      touchPoints: 5,
+      finePointer: false,
+      hover: false,
+    },
+  ];
+  const world = globalThis as Record<string, unknown>;
+  const real = {
+    navigator: Object.getOwnPropertyDescriptor(world, "navigator"),
+    document: Object.getOwnPropertyDescriptor(world, "document"),
+    window: Object.getOwnPropertyDescriptor(world, "window"),
+  };
+  const stand = (name: keyof typeof real, value: unknown) =>
+    Object.defineProperty(world, name, {
+      value,
+      configurable: true,
+      writable: true,
+    });
+  try {
+    for (const device of DEVICES) {
+      stand("navigator", {
+        userAgent: device.userAgent,
+        maxTouchPoints: device.touchPoints,
+        ...(device.saysMobile === undefined
+          ? {}
+          : { userAgentData: { mobile: device.saysMobile } }),
+      });
+      stand("document", {
+        fullscreenEnabled: device.fullScreen !== false,
+        documentElement:
+          device.fullScreen === false
+            ? {}
+            : { requestFullscreen: () => Promise.resolve() },
+      });
+      stand("window", {
+        matchMedia: (query: string) => ({
+          matches:
+            (query === "(any-pointer: fine)" && device.finePointer) ||
+            (query === "(any-hover: hover)" && device.hover),
+        }),
+      });
+      same(
+        `${device.name} ${device.runs ? "can take the test" : "is asked to use a computer"}`,
+        browserCanRunTest(),
+        device.runs
+      );
+    }
+  } finally {
+    for (const name of ["navigator", "document", "window"] as const) {
+      const was = real[name];
+      if (was) Object.defineProperty(world, name, was);
+      else delete world[name];
+    }
+  }
+
+  // What a candidate is told before they agree.
+  const notice = await import("../src/components/assessment/notice");
+  const policySource = readFileSync(
+    join(process.cwd(), "src/app/(site)/privacy/page.tsx"),
+    "utf8"
+  );
+  const withCamera = notice.whatIsKept(true).join(" | ");
+  const noCamera = notice.whatIsKept(false).join(" | ");
+  check(
+    "the notice names the company as the privacy policy does",
+    notice.KEPT_BY === "Pacific Surfaces" &&
+      policySource.includes("Pacific Surfaces is the")
+  );
+  check(
+    "it lists the details, the answers and what the test notes",
+    [withCamera, noCamera].every(
+      (list) =>
+        /details/.test(list) && /answers/.test(list) && /notes/.test(list)
+    )
+  );
+  check(
+    "it lists the photos when the camera is on, and only then",
+    /photos/.test(withCamera) && !/photo|camera/i.test(noCamera)
+  );
+  check(
+    "the agreement names the camera when it is on, and only then",
+    /camera/.test(notice.consentWords(true)) &&
+      !/photo|camera/i.test(notice.consentWords(false))
+  );
+  check(
+    "the address and the subject to write with are the privacy policy's own",
+    policySource.includes(`mailto:${notice.PRIVACY_EMAIL}`) &&
+      policySource.includes(notice.PRIVACY_SUBJECT) &&
+      existsSync(
+        join(process.cwd(), `src/app/(site)${notice.PRIVACY_PAGE}/page.tsx`)
+      )
+  );
+  const pageSource = readFileSync(
+    join(process.cwd(), "src/components/assessment/AssessmentApp.tsx"),
+    "utf8"
+  );
+  check(
+    "the page shows the notice above the agreement, and sends the rules it showed when the test starts",
+    pageSource.indexOf("whatIsKept(camera)") > -1 &&
+      pageSource.indexOf("whatIsKept(camera)") <
+        pageSource.indexOf("consentWords(camera)") &&
+      /call\("start", \{[^}]*shown: plan/.test(pageSource)
   );
 
   // The page's own files hold no secret and never name the CMS's address.
