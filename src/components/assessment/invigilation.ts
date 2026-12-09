@@ -44,7 +44,12 @@ type NoteKind =
   | "camera-off"
   | "camera-on"
   | "second-screen"
-  | "screen-on";
+  | "screen-on"
+  | "face-away"
+  | "face-back"
+  | "faces-many"
+  | "face-check-off"
+  | "face-unclear";
 
 /**
  * The browser's own "choose what to share" window takes the page out of

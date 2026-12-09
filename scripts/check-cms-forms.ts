@@ -43,6 +43,7 @@ import {
   UPLOAD_TIMEOUT_MS,
 } from "../src/cms/forms";
 import { sendGrievance } from "../src/components/customer/send-grievance";
+import * as faceRules from "../src/components/assessment/face-rules";
 import { rateLimit } from "../src/lib/rate-limit";
 
 /* ------------------------------------------------------------------ */
@@ -1931,6 +1932,79 @@ async function checkHiringTest(): Promise<void> {
       /disabled=\{!agreed \|\| !cameraReady \|\| !screenReady \|\| busy\}/.test(
         startStep
       )
+  );
+  const facing = (nose: number) =>
+    faceRules.isFacing([
+      { x: 0.42, y: 0.43 },
+      { x: 0.55, y: 0.44 },
+      { x: nose, y: 0.54 },
+      { x: 0.47, y: 0.62 },
+      { x: 0.35, y: 0.45 },
+      { x: 0.63, y: 0.48 },
+    ]);
+  check(
+    "a moved head still counts as facing the screen; only a head turned right round does not",
+    facing(0.48) &&
+      facing(0.4) &&
+      facing(0.58) &&
+      !facing(0.35) &&
+      !facing(0.66)
+  );
+  const light = (faces: number, all: number, face: number | null) =>
+    faceRules.lightVerdict({
+      faces,
+      facing: true,
+      light: all,
+      faceLight: face,
+    });
+  check(
+    "before the start the picture is judged: clear, too dark, lit from behind, no face, or more than one",
+    light(1, 140, 120) === "ok" &&
+      light(1, 30, 28) === "dark" &&
+      light(1, 190, 50) === "backlit" &&
+      light(1, 180, 80) === "backlit" &&
+      light(0, 130, null) === "no-face" &&
+      light(0, 20, null) === "dark" &&
+      light(2, 140, 120) === "many"
+  );
+  const faceCheck = shownBy("src/components/assessment/face.ts");
+  check(
+    "poor light never holds the start up: the page advises, and starting with an unclear face is noted",
+    /active: camera && face && !resuming,/.test(startStep) &&
+      /const startsUnclear =\s*faceReady\.status === "looking" && faceReady\.verdict !== "ok";/.test(
+        startStep
+      ) &&
+      /if \(!words && startsUnclear\) sendNote\("face-unclear"\);/.test(
+        startStep
+      ) &&
+      !/disabled=\{[^}]*face/i.test(startStep) &&
+      /You can still start\./.test(startStep)
+  );
+  check(
+    "being away from the screen is noted and shown, and is never a warning",
+    /sendNote\("face-away"\)/.test(faceCheck) &&
+      /sendNote\("face-back"\)/.test(faceCheck) &&
+      !/reportLeaving/.test(faceCheck) &&
+      /now - goneSince >= awaySeconds \* 1000/.test(faceCheck) &&
+      /<p role="alert">\{AWAY_WORDS\}<\/p>/.test(
+        shownBy("src/components/assessment/TestRunner.tsx")
+      )
+  );
+  check(
+    "the face is looked for on the candidate's own computer: its files come from this site only",
+    /const FILES = "\/face";/.test(faceCheck) &&
+      !/https?:\/\//.test(faceCheck) &&
+      [
+        "vision_wasm_internal.js",
+        "vision_wasm_internal.wasm",
+        "blaze_face_short_range.tflite",
+      ].every((file) => existsSync(join(process.cwd(), "public/face", file)))
+  );
+  check(
+    "the rules tell the candidate to stay in front of the screen, when the face is looked for",
+    /\.\.\.\(plan\.camera && plan\.face\s*\?\s*\[\s*"Stay in front of your screen, facing it, for the whole test\./.test(
+      startStep
+    )
   );
   check(
     "ending the sharing is reported as a warning, and again while it stays ended",

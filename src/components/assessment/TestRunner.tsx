@@ -22,6 +22,7 @@ import {
   useInvigilation,
   useScreen,
 } from "./invigilation";
+import { useFaceWatch } from "./face";
 
 /**
  * The test itself: one section open at a time, one question on screen,
@@ -40,6 +41,10 @@ const EYEBROW =
   "text-xs font-medium tracking-[0.25em] uppercase text-pacific-dark/60";
 
 const GRAIN = `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`;
+
+/** Shown while the face is gone or fully turned away. It is recorded, and is never a warning. */
+const AWAY_WORDS =
+  "Stay in front of your screen while you take the test. Face the screen now.";
 
 const OFFLINE_WORDS =
   "The connection is lost. The clock is still running. Answers you give now are saved only if the connection is back before this section's time ends.";
@@ -114,6 +119,12 @@ export function TestRunner({
     active: state.camera,
     stream,
     photoSeconds: state.photoSeconds,
+  });
+  const { away: faceAway } = useFaceWatch({
+    active: state.camera && state.face === true,
+    video: videoRef,
+    cameraLost,
+    awaySeconds: state.awaySeconds ?? 5,
   });
   // The sharing of the screen has ended: a warning now, and one more for
   // every stretch it stays ended.
@@ -358,7 +369,8 @@ export function TestRunner({
         </div>
         {(offline ||
           (state.camera && cameraLost) ||
-          (state.screen === true && screenLost)) && (
+          (state.screen === true && screenLost) ||
+          faceAway) && (
           <div className="relative bg-pacific-dark text-white">
             <div
               className="pointer-events-none absolute inset-0 opacity-[0.03]"
@@ -384,6 +396,8 @@ export function TestRunner({
                     Share screen
                   </MagneticButton>
                 </>
+              ) : !(state.camera && cameraLost) ? (
+                <p role="alert">{AWAY_WORDS}</p>
               ) : (
                 <>
                   <p role="alert">

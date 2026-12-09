@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
+    "@mediapipe/tasks-vision": "0.10.21",
     "@portabletext/react": "^6.0.3",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",

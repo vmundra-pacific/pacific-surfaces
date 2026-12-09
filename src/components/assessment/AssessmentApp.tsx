@@ -21,7 +21,9 @@ import {
   openCamera,
   openScreen,
   reportLeaving,
+  sendNote,
 } from "./invigilation";
+import { LIGHT_WORDS, useFaceReady } from "./face";
 import {
   consentWords,
   KEPT_BY,
@@ -384,6 +386,7 @@ function rulesFor(plan: {
   strikesAllowed: number;
   camera: boolean;
   screen?: boolean;
+  face?: boolean;
 }): string[] {
   const total = plan.sections.length * plan.minutesPerSection;
   return [
@@ -396,6 +399,11 @@ function rulesFor(plan: {
     ...(plan.camera
       ? [
           "You are being proctored for the whole test. Keep your camera on and your face in the picture.",
+        ]
+      : []),
+    ...(plan.camera && plan.face
+      ? [
+          "Stay in front of your screen, facing it, for the whole test. Moving your head is fine. Turning away or leaving your seat is recorded.",
         ]
       : []),
     ...(plan.screen
@@ -412,6 +420,7 @@ function ReadyStep({
   rules,
   camera,
   screen,
+  face,
   resuming,
   stream,
   onStream,
@@ -422,6 +431,8 @@ function ReadyStep({
   rules: string[];
   camera: boolean;
   screen: boolean;
+  /** The face is looked for: before the start, the picture must show it clearly. */
+  face: boolean;
   resuming: boolean;
   stream: MediaStream | null;
   onStream: (stream: MediaStream | null) => void;
@@ -438,6 +449,16 @@ function ReadyStep({
   /** The camera was asked for and could not be opened. */
   const [cameraFailed, setCameraFailed] = useState(false);
   const [sharing, setSharing] = useState(false);
+  // A test already running is never held up by the light: its clock runs.
+  const faceReady = useFaceReady({
+    active: camera && face && !resuming,
+    video: preview,
+    stream,
+  });
+  // Poor light never holds a candidate up (owner, 9 Dec 2026): the page
+  // says how to fix it, the start stays open, and starting that way is noted.
+  const startsUnclear =
+    faceReady.status === "looking" && faceReady.verdict !== "ok";
 
   useEffect(() => {
     const video = preview.current;
@@ -484,6 +505,7 @@ function ReadyStep({
     setBusy(true);
     setProblem("");
     const words = await onBegin();
+    if (!words && startsUnclear) sendNote("face-unclear");
     if (words) {
       setProblem(words);
       setBusy(false);
@@ -535,6 +557,21 @@ function ReadyStep({
                 ? "Your camera is on. Sit so that your face is clearly in the picture."
                 : "Turn your camera on. Your browser will ask you to allow it."}
             </p>
+            {stream && faceReady.status !== "off" && (
+              <p
+                role="status"
+                className="mt-3 text-sm font-medium leading-relaxed text-pacific-dark"
+              >
+                {faceReady.status === "loading" ||
+                (faceReady.status === "looking" && faceReady.verdict === "ok")
+                  ? "Checking the light."
+                  : faceReady.status === "failed"
+                    ? "The light could not be checked on this computer. You can still start."
+                    : faceReady.status === "ok"
+                      ? LIGHT_WORDS.ok
+                      : `${LIGHT_WORDS[faceReady.verdict]} You can still start.`}
+              </p>
+            )}
             {!stream && (
               <div className="mt-4">
                 <MagneticButton
@@ -838,6 +875,7 @@ export function AssessmentApp() {
           rules={rulesFor(plan)}
           camera={plan.camera}
           screen={plan.screen === true}
+          face={plan.face === true}
           resuming={false}
           stream={stream}
           onStream={keepStream}
@@ -909,6 +947,7 @@ export function AssessmentApp() {
           rules={[]}
           camera={state.camera}
           screen={state.screen === true}
+          face={false}
           resuming
           stream={stream}
           onStream={keepStream}

@@ -12,6 +12,7 @@ export type Plan = {
   camera: boolean;
   /** The candidate shares their entire screen. Absent from an older CMS. */
   screen?: boolean;
+  face?: boolean;
 };
 
 export type Question = { n: number; text: string; options: string[] };
@@ -35,6 +36,9 @@ export type RunningState = {
   photoSeconds: number;
   screen?: boolean;
   screenSeconds?: number;
+  /** The page watches for the face, and says so after this many seconds without it. */
+  face?: boolean;
+  awaySeconds?: number;
 };
 
 export type EndedBy = "candidate" | "clock" | "rules";
