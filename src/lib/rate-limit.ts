@@ -25,22 +25,28 @@ import { NextRequest } from "next/server";
  * calls `rateLimit()` below stays unchanged.
  */
 
-type Bucket = number[]; // sorted ascending timestamps (ms) of recent hits
+interface Bucket {
+  /** Sorted ascending timestamps (ms) of recent hits. */
+  hits: number[];
+  /** The window this key was last checked with, so cleanup keeps its hits. */
+  windowMs: number;
+}
 
 const buckets = new Map<string, Bucket>();
 
 // Cheap opportunistic cleanup so `buckets` doesn't grow forever from
 // one-off visitors. Runs at most once a minute, triggered by traffic
 // rather than a setInterval (nothing to leak/clean up on serverless
-// shutdown this way).
+// shutdown this way). Each bucket is trimmed by its own window, since
+// different routes use different windows.
 let lastSweep = 0;
-function sweep(now: number, maxAgeMs: number) {
+function sweep(now: number) {
   if (now - lastSweep < 60_000) return;
   lastSweep = now;
-  for (const [key, hits] of buckets) {
-    const fresh = hits.filter((t) => now - t < maxAgeMs);
+  for (const [key, bucket] of buckets) {
+    const fresh = bucket.hits.filter((t) => now - t < bucket.windowMs);
     if (fresh.length === 0) buckets.delete(key);
-    else buckets.set(key, fresh);
+    else bucket.hits = fresh;
   }
 }
 
@@ -67,9 +73,11 @@ export function rateLimit(
   windowMs: number
 ): RateLimitResult {
   const now = Date.now();
-  sweep(now, windowMs);
+  sweep(now);
 
-  const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  const hits = (buckets.get(key)?.hits ?? []).filter(
+    (t) => now - t < windowMs
+  );
 
   if (hits.length >= limit) {
     const oldest = hits[0];
@@ -77,12 +85,12 @@ export function rateLimit(
       1,
       Math.ceil((oldest + windowMs - now) / 1000)
     );
-    buckets.set(key, hits);
+    buckets.set(key, { hits, windowMs });
     return { allowed: false, remaining: 0, retryAfterSeconds };
   }
 
   hits.push(now);
-  buckets.set(key, hits);
+  buckets.set(key, { hits, windowMs });
   return {
     allowed: true,
     remaining: limit - hits.length,

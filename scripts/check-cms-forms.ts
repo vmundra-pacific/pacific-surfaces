@@ -43,6 +43,7 @@ import {
   UPLOAD_TIMEOUT_MS,
 } from "../src/cms/forms";
 import { sendGrievance } from "../src/components/customer/send-grievance";
+import { rateLimit } from "../src/lib/rate-limit";
 
 /* ------------------------------------------------------------------ */
 /* A tiny test runner                                                  */
@@ -1906,6 +1907,49 @@ async function checkHiringTest(): Promise<void> {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* The rate limiter keeps each counter for its own window              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Routes use different windows. A call with a short window, which may
+ * start the once-a-minute cleanup, must not drop hits that are still
+ * inside another key's longer window. Runs on a stand-in clock, last,
+ * with keys no other check uses.
+ */
+function checkRateLimitWindows(): void {
+  console.log("\nrate limiter windows");
+  const realNow = Date.now;
+  // Well past any cleanup the earlier checks started.
+  let clock = realNow() + 24 * 60 * 60 * 1000;
+  Date.now = () => clock;
+  try {
+    const longKey = "check-window-long:203.0.113.7";
+    const tenMinutes = 10 * 60 * 1000;
+    for (let i = 0; i < 3; i += 1) rateLimit(longKey, 3, tenMinutes);
+    same(
+      "a 10-minute counter filled to its limit is refused",
+      rateLimit(longKey, 3, tenMinutes).allowed,
+      false
+    );
+    clock += 61_000;
+    rateLimit("check-window-short:203.0.113.8", 5, 60_000);
+    same(
+      "after a 1-minute caller's cleanup, the 10-minute counter is still refused",
+      rateLimit(longKey, 3, tenMinutes).allowed,
+      false
+    );
+    clock += tenMinutes;
+    same(
+      "once its own 10 minutes have passed, the counter allows again",
+      rateLimit(longKey, 3, tenMinutes).allowed,
+      true
+    );
+  } finally {
+    Date.now = realNow;
+  }
+}
+
 async function main(): Promise<void> {
   const server = await startStandIn();
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -1924,6 +1968,7 @@ async function main(): Promise<void> {
     await checkHiringTest();
     checkTimeLimits();
     checkImports();
+    checkRateLimitWindows();
   } finally {
     server.closeAllConnections();
     server.close();
