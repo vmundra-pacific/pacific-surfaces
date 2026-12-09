@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Camera } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Monitor } from "lucide-react";
 import { MagneticButton } from "@/components/ui/magnetic-button";
 import { PacificLogoMark } from "@/components/ui/pacific-logo-mark";
 import {
@@ -13,10 +13,14 @@ import {
 } from "./api";
 import {
   AWAY_REPEAT_MS,
+  enterFullScreen,
   openCamera,
+  openScreen,
+  reportLeaving,
   sendNote,
   useCamera,
   useInvigilation,
+  useScreen,
 } from "./invigilation";
 
 /**
@@ -54,11 +58,15 @@ export function TestRunner({
   initial,
   stream,
   onStream,
+  screenStream,
+  onScreenStream,
   onFinished,
 }: {
   initial: RunningState;
   stream: MediaStream | null;
   onStream: (stream: MediaStream | null) => void;
+  screenStream: MediaStream | null;
+  onScreenStream: (stream: MediaStream | null) => void;
   onFinished: (endedBy: EndedBy) => void;
 }) {
   const [state, setState] = useState(initial);
@@ -78,6 +86,8 @@ export function TestRunner({
   const [offline, setOffline] = useState(false);
   const [lostSession, setLostSession] = useState(false);
   const [cameraBusy, setCameraBusy] = useState(false);
+  const [screenBusy, setScreenBusy] = useState(false);
+  const [screenProblem, setScreenProblem] = useState("");
 
   const sectionIndex = useRef(initial.section.index);
   const deadlineRef = useRef(deadline);
@@ -95,7 +105,7 @@ export function TestRunner({
     [onFinished]
   );
 
-  const { strikes, setStrikes, away, comeBack } = useInvigilation({
+  const { strikes, setStrikes, away, comeBack, rest } = useInvigilation({
     active: true,
     initialStrikes: initial.strikes,
     onEnded: ended,
@@ -104,6 +114,21 @@ export function TestRunner({
     active: state.camera,
     stream,
     photoSeconds: state.photoSeconds,
+  });
+  // The sharing of the screen has ended: a warning now, and one more for
+  // every stretch it stays ended.
+  const screenStopped = useCallback(() => {
+    void reportLeaving("screen-stopped").then((reply) => {
+      if (!reply) return;
+      if (typeof reply.strikes === "number") setStrikes(reply.strikes);
+      if (reply.state?.status === "finished") ended(reply.state.endedBy);
+    });
+  }, [ended, setStrikes]);
+  const { lost: screenLost } = useScreen({
+    active: state.screen === true,
+    stream: screenStream,
+    seconds: state.screenSeconds ?? 15,
+    onStopped: screenStopped,
   });
 
   /** Takes what the CMS says. The test only ever moves forward. */
@@ -243,6 +268,25 @@ export function TestRunner({
     }
   };
 
+  const screenOn = async () => {
+    setScreenBusy(true);
+    setScreenProblem("");
+    const opened = await openScreen();
+    setScreenBusy(false);
+    if (typeof opened === "string") {
+      setScreenProblem(
+        opened === "not-entire"
+          ? "Choose “Entire screen”, not a window or a tab."
+          : "Your screen was not shared."
+      );
+    } else {
+      onScreenStream(opened);
+      sendNote("screen-on");
+    }
+    // The browser's sharing window takes the page out of full screen.
+    if (!(await enterFullScreen())) rest();
+  };
+
   const { section } = state;
   const question =
     section.questions[Math.min(current, section.questions.length - 1)];
@@ -312,7 +356,9 @@ export function TestRunner({
             </p>
           </div>
         </div>
-        {(offline || (state.camera && cameraLost)) && (
+        {(offline ||
+          (state.camera && cameraLost) ||
+          (state.screen === true && screenLost)) && (
           <div className="relative bg-pacific-dark text-white">
             <div
               className="pointer-events-none absolute inset-0 opacity-[0.03]"
@@ -321,6 +367,23 @@ export function TestRunner({
             <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3 text-sm font-light lg:px-8">
               {offline ? (
                 <p role="alert">{OFFLINE_WORDS}</p>
+              ) : state.screen === true && screenLost ? (
+                <>
+                  <p role="alert">
+                    Your screen is not shared. This counts as a warning, and
+                    again every {AWAY_REPEAT_MS / 1000} seconds. Share your
+                    entire screen again now. {screenProblem}
+                  </p>
+                  <MagneticButton
+                    variant="primary-dark"
+                    size="sm"
+                    onClick={screenOn}
+                    disabled={screenBusy}
+                  >
+                    <Monitor className="h-4 w-4" />
+                    Share screen
+                  </MagneticButton>
+                </>
               ) : (
                 <>
                   <p role="alert">

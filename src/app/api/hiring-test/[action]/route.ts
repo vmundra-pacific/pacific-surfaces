@@ -20,7 +20,7 @@
  *   next-section  { from }                        closes a section early
  *   finish        {}                              hands the test in
  *   event         { kind, id }                    something the invigilation saw
- *   photo         { image }                       one camera picture (base64 JPEG)
+ *   photo         { image, of }                     one picture of the camera or the screen (base64 JPEG)
  *
  * Required env vars: CMS_URL and CMS_FORMS_SECRET.
  */
@@ -44,7 +44,7 @@ export const maxDuration = 30;
 const SESSION_COOKIE = sessionCookie(process.env.NODE_ENV === "production");
 const SESSION_SHAPE = /^[0-9a-f]{64}$/;
 
-/** The largest body taken, in bytes: a photo is a 200 KB JPEG as base64. */
+/** The largest body taken, in bytes: a photo of the screen is up to a 600 KB JPEG as base64. */
 const MAX_BYTES: Record<HiringTestAction, number> = {
   check: 2 * 1024,
   start: 8 * 1024,
@@ -53,7 +53,7 @@ const MAX_BYTES: Record<HiringTestAction, number> = {
   "next-section": 1024,
   finish: 1024,
   event: 1024,
-  photo: 300 * 1024,
+  photo: 820 * 1024,
 };
 
 /**
@@ -65,9 +65,9 @@ const MAX_BYTES: Record<HiringTestAction, number> = {
  */
 const TOKEN_LIMIT = { limit: 300, windowMs: 10 * 60 * 1000 };
 /**
- * Everything else. One candidate's page sends about 50 calls in five
+ * Everything else. One candidate's page sends about 70 calls in five
  * minutes (where the test stands, answers, photos), so this is a hall of
- * about 240 behind one address.
+ * about 170 behind one address.
  */
 const CALL_LIMIT = { limit: 12_000, windowMs: 5 * 60 * 1000 };
 
@@ -134,7 +134,7 @@ const PASSED_ON: Partial<Record<HiringTestAction, readonly string[]>> = {
   "next-section": ["from"],
   finish: [],
   event: ["kind", "id"],
-  photo: ["image"],
+  photo: ["image", "of"],
 };
 
 export async function POST(

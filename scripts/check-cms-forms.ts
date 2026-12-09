@@ -1457,6 +1457,45 @@ async function checkHiringTest(): Promise<void> {
     [400, { ok: false, error: "invalid", field: "image" }]
   );
 
+  // A photo says what it is of, and that is passed on with it.
+  script.set("/api/hiring-test/photo", [
+    { status: 200, body: { ok: true, kept: true } },
+  ]);
+  const beforeScreen = seen.length;
+  await post(
+    "photo",
+    { image: "AAAA", of: "screen", more: 1 },
+    { cookie: session }
+  );
+  const screenSent = JSON.parse(
+    Buffer.from(seen[seen.length - 1].body).toString("utf8")
+  ) as Record<string, unknown>;
+  same(
+    "a photo of the screen is passed on as one, with nothing else from the page",
+    [
+      seen.length - beforeScreen,
+      screenSent.image,
+      screenSent.of,
+      "more" in screenSent,
+    ],
+    [1, "AAAA", "screen", false]
+  );
+  const largePhoto = await post(
+    "photo",
+    { image: "A".repeat(700 * 1024), of: "screen" },
+    { cookie: session }
+  );
+  const tooLargePhoto = await post(
+    "photo",
+    { image: "A".repeat(830 * 1024), of: "screen" },
+    { cookie: session }
+  );
+  same(
+    "a photo of the screen of 700 KB is taken, one past the limit is not",
+    [largePhoto.status, tooLargePhoto.status],
+    [200, 400]
+  );
+
   // Typing a token, and starting, are limited per address: 300 of each
   // in ten minutes, each on its own count, and apart from the calls of a
   // test that is running.
@@ -1867,6 +1906,42 @@ async function checkHiringTest(): Promise<void> {
       !olderCameraWording(notice.consentWords(true))
   );
   check(
+    "the notice and the agreement name the screen when it is asked for, and only then",
+    /through your camera and your screen/.test(
+      notice.whatIsKept(true, true).join(" | ")
+    ) &&
+      /through your screen/.test(notice.whatIsKept(false, true).join(" | ")) &&
+      /through my camera and my screen/.test(notice.consentWords(true, true)) &&
+      /through my screen during/.test(notice.consentWords(false, true)) &&
+      !/screen/i.test(withCamera) &&
+      !/screen/i.test(notice.consentWords(true))
+  );
+  const proctoring = shownBy("src/components/assessment/invigilation.ts");
+  check(
+    "only the entire screen is taken: a window or a tab is let go at once",
+    /displaySurface: "monitor"/.test(proctoring) &&
+      /surface !== "monitor"\) \{\s*stream\.getTracks\(\)\.forEach\(\(one\) => one\.stop\(\)\);\s*return "not-entire";/.test(
+        proctoring
+      )
+  );
+  const startStep = shownBy("src/components/assessment/AssessmentApp.tsx");
+  check(
+    "the test does not start, or go on, until the screen is shared",
+    /const screenReady = !screen \|\| screenStream !== null;/.test(startStep) &&
+      /disabled=\{!agreed \|\| !cameraReady \|\| !screenReady \|\| busy\}/.test(
+        startStep
+      )
+  );
+  check(
+    "ending the sharing is reported as a warning, and again while it stays ended",
+    /reportLeaving\("screen-stopped"\)/.test(
+      shownBy("src/components/assessment/TestRunner.tsx")
+    ) &&
+      /if \(!warningsHeld\(\)\) stopped\.current\(\);\s*\}, AWAY_REPEAT_MS\)/.test(
+        proctoring
+      )
+  );
+  check(
     "with the camera on, the rules say the candidate is proctored",
     /\.\.\.\(plan\.camera\s*\?\s*\[\s*"You are being proctored for the whole test\. Keep your camera on and your face in the picture\.",?\s*\]\s*:\s*\[\]\)/.test(
       shownBy("src/components/assessment/AssessmentApp.tsx")
@@ -1886,9 +1961,9 @@ async function checkHiringTest(): Promise<void> {
   );
   check(
     "the page shows the notice above the agreement, and sends the rules it showed when the test starts",
-    pageSource.indexOf("whatIsKept(camera)") > -1 &&
-      pageSource.indexOf("whatIsKept(camera)") <
-        pageSource.indexOf("consentWords(camera)") &&
+    pageSource.indexOf("whatIsKept(camera, screen)") > -1 &&
+      pageSource.indexOf("whatIsKept(camera, screen)") <
+        pageSource.indexOf("consentWords(camera, screen)") &&
       /call\("start", \{[^}]*shown: plan/.test(pageSource)
   );
 

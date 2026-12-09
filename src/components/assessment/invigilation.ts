@@ -29,7 +29,11 @@ const NOTE_GAP_MS = 5_000;
 /** Nothing counts in the first moment, while the browser settles into full screen. */
 const ARM_AFTER_MS = 1_500;
 
-type StrikeKind = "left-full-screen" | "tab-hidden" | "window-left";
+type StrikeKind =
+  | "left-full-screen"
+  | "tab-hidden"
+  | "window-left"
+  | "screen-stopped";
 type NoteKind =
   | "came-back"
   | "copy"
@@ -39,7 +43,17 @@ type NoteKind =
   | "shortcut"
   | "camera-off"
   | "camera-on"
-  | "second-screen";
+  | "second-screen"
+  | "screen-on";
+
+/**
+ * The browser's own "choose what to share" window takes the page out of
+ * full screen and out of focus. While it is open, and for a moment after,
+ * that is not a leaving of the test window.
+ */
+let choosing = false;
+let quietUntil = 0;
+const warningsHeld = () => choosing || Date.now() < quietUntil;
 
 const wait = (ms: number) =>
   new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -160,7 +174,7 @@ export function useInvigilation({
   useEffect(() => {
     if (!active) return;
     const armedAt = Date.now() + ARM_AFTER_MS;
-    const armed = () => Date.now() >= armedAt;
+    const armed = () => Date.now() >= armedAt && !warningsHeld();
 
     const onFullScreen = () => {
       if (armed() && !document.fullscreenElement)
@@ -272,7 +286,138 @@ export function useInvigilation({
     sendNote("came-back");
   }, []);
 
-  return { strikes, setStrikes, away, comeBack, note };
+  /**
+   * Shows the "Return to the test" screen without a warning, and gives the
+   * candidate one stretch of staying away to press it: for the moment after
+   * the browser's own sharing window has closed and left the page out of
+   * full screen.
+   */
+  const rest = useCallback(() => {
+    lastStrike.current = Date.now();
+    setAway(true);
+  }, []);
+
+  return { strikes, setStrikes, away, comeBack, note, rest };
+}
+
+/** How wide a photo of the screen is sent. Words on it can still be read. */
+const SCREEN_PHOTO_WIDTH = 1280;
+/** The route takes a photo of the screen up to this many base64 characters. */
+const SCREEN_PHOTO_MOST = 780 * 1024;
+
+/**
+ * Asks the candidate to share their screen. Only the entire screen is
+ * taken: a window or a tab is let go at once. Gives the stream, or why
+ * there is none: "refused" (nothing was shared) or "not-entire" (a window
+ * or a tab was chosen, or this browser cannot say what was).
+ */
+export async function openScreen(): Promise<
+  MediaStream | "refused" | "not-entire"
+> {
+  const media = navigator.mediaDevices as MediaDevices | undefined;
+  if (!media || typeof media.getDisplayMedia !== "function") return "refused";
+  choosing = true;
+  try {
+    const stream = await media.getDisplayMedia({
+      audio: false,
+      video: { displaySurface: "monitor", frameRate: { max: 5 } },
+      // Chromium: offer the screens first, and never this tab alone.
+      monitorTypeSurfaces: "include",
+      selfBrowserSurface: "exclude",
+      surfaceSwitching: "exclude",
+    } as DisplayMediaStreamOptions);
+    const track = stream.getVideoTracks()[0];
+    const surface = (
+      track?.getSettings() as MediaTrackSettings & { displaySurface?: string }
+    )?.displaySurface;
+    if (!track || surface !== "monitor") {
+      stream.getTracks().forEach((one) => one.stop());
+      return "not-entire";
+    }
+    return stream;
+  } catch {
+    return "refused";
+  } finally {
+    choosing = false;
+    quietUntil = Date.now() + 2_000;
+  }
+}
+
+/**
+ * The candidate's screen during the test: a JPEG every `seconds`, sent to
+ * the CMS's private file store through this site's route. When the sharing
+ * ends, `lost` turns true until the screen is shared again; `onStopped`
+ * is called then, and again for as long as it stays ended.
+ */
+export function useScreen({
+  active,
+  stream,
+  seconds,
+  onStopped,
+}: {
+  active: boolean;
+  stream: MediaStream | null;
+  seconds: number;
+  onStopped: () => void;
+}) {
+  const [lost, setLost] = useState(false);
+  /** Counts the endings of the sharing, so each is taken up as stopped. */
+  const [endings, setEndings] = useState(0);
+  const stopped = useRef(onStopped);
+  useEffect(() => {
+    stopped.current = onStopped;
+  }, [onStopped]);
+
+  useEffect(() => {
+    if (!active) return;
+    const track = stream?.getVideoTracks()[0];
+    if (!track || track.readyState !== "live") {
+      setLost(true);
+      stopped.current();
+      const again = window.setInterval(() => {
+        if (!warningsHeld()) stopped.current();
+      }, AWAY_REPEAT_MS);
+      return () => window.clearInterval(again);
+    }
+    setLost(false);
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    void video.play().catch(() => undefined);
+    const canvas = document.createElement("canvas");
+    const take = () => {
+      if (video.readyState < 2 || track.readyState !== "live") return;
+      if (!video.videoWidth || !video.videoHeight) return;
+      const width = Math.min(SCREEN_PHOTO_WIDTH, video.videoWidth);
+      canvas.width = width;
+      canvas.height = Math.round(
+        (video.videoHeight * width) / video.videoWidth
+      );
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.5, 0.3, 0.15]) {
+        const image = canvas.toDataURL("image/jpeg", quality).split(",")[1];
+        if (image && image.length <= SCREEN_PHOTO_MOST) {
+          void call("photo", { image, of: "screen" });
+          return;
+        }
+      }
+    };
+    const onEnded = () => setEndings((count) => count + 1);
+    track.addEventListener("ended", onEnded);
+    const first = window.setTimeout(take, 2_000);
+    const every = window.setInterval(take, seconds * 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(every);
+      track.removeEventListener("ended", onEnded);
+      video.srcObject = null;
+    };
+  }, [active, stream, seconds, endings]);
+
+  return { lost };
 }
 
 /**

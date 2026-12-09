@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Camera, Check } from "lucide-react";
+import { ArrowRight, Camera, Check, Monitor } from "lucide-react";
 import { MagneticButton } from "@/components/ui/magnetic-button";
 import { PacificLogoMark } from "@/components/ui/pacific-logo-mark";
 import {
@@ -19,6 +19,7 @@ import {
   enterFullScreen,
   newReportId,
   openCamera,
+  openScreen,
   reportLeaving,
 } from "./invigilation";
 import {
@@ -103,7 +104,7 @@ function problemWith(candidate: Candidate): [keyof Candidate, string] | null {
 /* The frame around every screen before the test                       */
 /* ------------------------------------------------------------------ */
 
-const STEPS = ["Token", "Your details", "Rules and camera"];
+const STEPS = ["Token", "Your details", "Rules and start"];
 
 function Frame({
   step,
@@ -382,6 +383,7 @@ function rulesFor(plan: {
   minutesPerSection: number;
   strikesAllowed: number;
   camera: boolean;
+  screen?: boolean;
 }): string[] {
   const total = plan.sections.length * plan.minutesPerSection;
   return [
@@ -396,6 +398,11 @@ function rulesFor(plan: {
           "You are being proctored for the whole test. Keep your camera on and your face in the picture.",
         ]
       : []),
+    ...(plan.screen
+      ? [
+          `Share your entire screen before you start, and keep sharing it until the test ends. Ending the sharing is a warning, and every ${AWAY_REPEAT_MS / 1000} seconds without it is one more.`,
+        ]
+      : []),
     "Work alone. You may use a pen and paper. No phone, no calculator, no help from anyone.",
     "Every question has one right answer. A wrong answer takes no marks away, so answer every question.",
   ];
@@ -404,16 +411,22 @@ function rulesFor(plan: {
 function ReadyStep({
   rules,
   camera,
+  screen,
   resuming,
   stream,
   onStream,
+  screenStream,
+  onScreenStream,
   onBegin,
 }: {
   rules: string[];
   camera: boolean;
+  screen: boolean;
   resuming: boolean;
   stream: MediaStream | null;
   onStream: (stream: MediaStream | null) => void;
+  screenStream: MediaStream | null;
+  onScreenStream: (stream: MediaStream | null) => void;
   /** Starts (or continues) the test; gives words to show when it could not. */
   onBegin: () => Promise<string | null>;
 }) {
@@ -424,6 +437,7 @@ function ReadyStep({
   const [problem, setProblem] = useState("");
   /** The camera was asked for and could not be opened. */
   const [cameraFailed, setCameraFailed] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     const video = preview.current;
@@ -448,6 +462,23 @@ function ReadyStep({
     }
   };
 
+  const share = async () => {
+    setSharing(true);
+    setProblem("");
+    const opened = await openScreen();
+    setSharing(false);
+    if (typeof opened === "string") {
+      onScreenStream(null);
+      setProblem(
+        opened === "not-entire"
+          ? "Only your entire screen can be shared, not a window or a tab. Press the button again and choose “Entire screen”. If your browser does not offer it, use Chrome or Edge."
+          : "Your screen was not shared. Press the button again, choose “Entire screen” and allow it. On a Mac, your browser may first need permission to record the screen in System Settings."
+      );
+      return;
+    }
+    onScreenStream(opened);
+  };
+
   const begin = async () => {
     if (busy) return;
     setBusy(true);
@@ -462,6 +493,7 @@ function ReadyStep({
   // A test that is already running goes on without the camera once it has
   // been tried: the test screen shows it as stopped, and it is recorded.
   const cameraReady = !camera || stream !== null || (resuming && cameraFailed);
+  const screenReady = !screen || screenStream !== null;
 
   return (
     <div className="max-w-xl">
@@ -526,7 +558,7 @@ function ReadyStep({
           <div className="mt-4 space-y-3 text-base font-light leading-relaxed text-pacific-dark/80">
             <p>{KEPT_BY} keeps:</p>
             <ul className="list-disc space-y-1 pl-5">
-              {whatIsKept(camera).map((kept) => (
+              {whatIsKept(camera, screen).map((kept) => (
                 <li key={kept}>{kept}</li>
               ))}
             </ul>
@@ -554,8 +586,40 @@ function ReadyStep({
               onChange={(event) => setAgreed(event.target.checked)}
               className="mt-1 h-5 w-5 shrink-0 accent-pacific-dark"
             />
-            <span>{consentWords(camera)}</span>
+            <span>{consentWords(camera, screen)}</span>
           </label>
+        </div>
+      )}
+
+      {screen && (
+        <div className="mt-10 flex items-center gap-6 border-t border-pacific-dark/15 pt-8">
+          <div className="relative flex h-[120px] w-[160px] shrink-0 items-center justify-center overflow-hidden rounded-md bg-pacific-light">
+            {screenStream ? (
+              <Check className="h-6 w-6 text-pacific-dark" aria-hidden />
+            ) : (
+              <Monitor className="h-6 w-6 text-pacific-dark/40" aria-hidden />
+            )}
+          </div>
+          <div>
+            <p className="text-base font-light leading-relaxed text-pacific-dark/80">
+              {screenStream
+                ? "Your entire screen is shared. Keep sharing it until the test ends."
+                : "Share your entire screen. Your browser will ask what to share: choose “Entire screen”."}
+            </p>
+            {!screenStream && (
+              <div className="mt-4">
+                <MagneticButton
+                  variant="outline"
+                  size="sm"
+                  onClick={share}
+                  disabled={sharing}
+                >
+                  <Monitor className="h-4 w-4" />
+                  {sharing ? "Waiting" : "Share screen"}
+                </MagneticButton>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -569,7 +633,7 @@ function ReadyStep({
         <MagneticButton
           size="lg"
           onClick={begin}
-          disabled={!agreed || !cameraReady || busy}
+          disabled={!agreed || !cameraReady || !screenReady || busy}
         >
           {busy ? "Opening" : resuming ? "Continue the test" : "Start the test"}
           <ArrowRight className="h-4 w-4" />
@@ -608,6 +672,8 @@ export function AssessmentApp() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [details, setDetails] = useState<Candidate>(NO_DETAILS);
   const streamRef = useRef<MediaStream | null>(null);
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
+  const screenRef = useRef<MediaStream | null>(null);
   /** The CMS has been told that this page was loaded again mid-test. */
   const reloadTold = useRef(false);
   /** The one name of that report, whatever is tried again. */
@@ -619,6 +685,14 @@ export function AssessmentApp() {
     }
     streamRef.current = next;
     setStream(next);
+  }, []);
+
+  const keepScreen = useCallback((next: MediaStream | null) => {
+    if (screenRef.current && screenRef.current !== next) {
+      screenRef.current.getTracks().forEach((track) => track.stop());
+    }
+    screenRef.current = next;
+    setScreenStream(next);
   }, []);
 
   // A test already running in this browser (the page was loaded again) is
@@ -638,21 +712,25 @@ export function AssessmentApp() {
     void lookForTest();
   }, [lookForTest]);
 
-  // The camera is let go when the page goes away.
+  // The camera and the screen are let go when the page goes away.
   useEffect(
-    () => () => streamRef.current?.getTracks().forEach((track) => track.stop()),
+    () => () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      screenRef.current?.getTracks().forEach((track) => track.stop());
+    },
     []
   );
 
   const finished = useCallback(
     (endedBy: EndedBy) => {
       keepStream(null);
+      keepScreen(null);
       if (document.fullscreenElement) {
         void document.exitFullscreen().catch(() => undefined);
       }
       setPhase({ name: "finished", endedBy });
     },
-    [keepStream]
+    [keepStream, keepScreen]
   );
 
   /** Tells the CMS, once, that this page was loaded again while a test runs. */
@@ -759,9 +837,12 @@ export function AssessmentApp() {
         <ReadyStep
           rules={rulesFor(plan)}
           camera={plan.camera}
+          screen={plan.screen === true}
           resuming={false}
           stream={stream}
           onStream={keepStream}
+          screenStream={screenStream}
+          onScreenStream={keepScreen}
           onBegin={async () => {
             if (!(await enterFullScreen())) return NO_FULL_SCREEN;
             // `shown` is the plan these rules were written from: the
@@ -815,17 +896,24 @@ export function AssessmentApp() {
         step={null}
         title="Your test is still running."
         lead={`The clock did not stop while this page was closed. Loading the page again counts as a warning, and so does every ${AWAY_REPEAT_MS / 1000} seconds you wait on this screen. ${
-          state.camera
-            ? "Turn your camera on and continue at once."
-            : "Continue at once."
+          state.camera && state.screen
+            ? "Turn your camera on, share your entire screen and continue at once."
+            : state.camera
+              ? "Turn your camera on and continue at once."
+              : state.screen
+                ? "Share your entire screen and continue at once."
+                : "Continue at once."
         }`}
       >
         <ReadyStep
           rules={[]}
           camera={state.camera}
+          screen={state.screen === true}
           resuming
           stream={stream}
           onStream={keepStream}
+          screenStream={screenStream}
+          onScreenStream={keepScreen}
           onBegin={async () => {
             if (!(await enterFullScreen())) return NO_FULL_SCREEN;
             // The CMS was told of the reload when this screen opened. If
@@ -855,6 +943,8 @@ export function AssessmentApp() {
         initial={phase.state}
         stream={stream}
         onStream={keepStream}
+        screenStream={screenStream}
+        onScreenStream={keepScreen}
         onFinished={finished}
       />
     );

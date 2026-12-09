@@ -10,6 +10,8 @@ export type Plan = {
   minutesPerSection: number;
   strikesAllowed: number;
   camera: boolean;
+  /** The candidate shares their entire screen. Absent from an older CMS. */
+  screen?: boolean;
 };
 
 export type Question = { n: number; text: string; options: string[] };
@@ -31,6 +33,8 @@ export type RunningState = {
   strikesAllowed: number;
   camera: boolean;
   photoSeconds: number;
+  screen?: boolean;
+  screenSeconds?: number;
 };
 
 export type EndedBy = "candidate" | "clock" | "rules";
