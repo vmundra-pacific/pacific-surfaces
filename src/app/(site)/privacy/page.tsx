@@ -192,10 +192,31 @@ export default function PrivacyPolicyPage() {
               educational qualifications, and references;
             </li>
             <li>
+              Assessment Data collected where a candidate takes the
+              Company&apos;s online hiring test, including the details entered
+              by the candidate, the questions presented and the answers given, a
+              record of the candidate&apos;s conduct during the test (such as
+              leaving the test window), still images captured through the
+              candidate&apos;s camera and of the candidate&apos;s screen for the
+              purpose of invigilation, and a confidence score derived from that
+              record;
+            </li>
+            <li>
               User-Generated Content uploaded to the Visualizer feature of the
               Site, the Processing of which is governed by Clause 5 below.
             </li>
           </ul>
+          <p className="mb-4">
+            During the hiring test, software running on the candidate&apos;s own
+            device checks whether a face is present in the camera image. This
+            check takes place on the device; the camera image is not sent to any
+            third party for it, and no biometric template or facial identifier
+            is created or stored. The confidence score is an aid to human review
+            only: no decision about a candidate is taken solely by automated
+            means. Assessment Data is accessible only to the Company&apos;s
+            authorised recruitment personnel and is Processed on the basis of
+            the candidate&apos;s consent, given before the test begins.
+          </p>
 
           <h3 className="text-lg font-medium text-white mt-6 mb-2">
             3.2 Personal Data collected automatically
