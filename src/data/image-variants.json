@@ -1424,5 +1424,34 @@
     "1080": "/images/_w/inspirations/gallery/taj-vein-kitchen-1080.webp",
     "1290": "/images/_w/inspirations/gallery/taj-vein-kitchen-1290.webp",
     "1536": "/images/inspirations/gallery/taj-vein-kitchen.webp"
+  },
+  "/images/warranty/viola-dining-table.webp": {
+    "256": "/images/_w/warranty/viola-dining-table-256.webp",
+    "384": "/images/_w/warranty/viola-dining-table-384.webp",
+    "640": "/images/_w/warranty/viola-dining-table-640.webp",
+    "828": "/images/_w/warranty/viola-dining-table-828.webp",
+    "1080": "/images/_w/warranty/viola-dining-table-1080.webp",
+    "1290": "/images/_w/warranty/viola-dining-table-1290.webp",
+    "1920": "/images/_w/warranty/viola-dining-table-1920.webp",
+    "2400": "/images/warranty/viola-dining-table.webp"
+  },
+  "/images/warranty/artemis-vaulted-lobby.webp": {
+    "256": "/images/_w/warranty/artemis-vaulted-lobby-256.webp",
+    "384": "/images/_w/warranty/artemis-vaulted-lobby-384.webp",
+    "640": "/images/_w/warranty/artemis-vaulted-lobby-640.webp",
+    "828": "/images/_w/warranty/artemis-vaulted-lobby-828.webp",
+    "1080": "/images/_w/warranty/artemis-vaulted-lobby-1080.webp",
+    "1290": "/images/_w/warranty/artemis-vaulted-lobby-1290.webp",
+    "1920": "/images/_w/warranty/artemis-vaulted-lobby-1920.webp",
+    "3200": "/images/warranty/artemis-vaulted-lobby.webp"
+  },
+  "/images/warranty/family-kitchen-hero.webp": {
+    "640": "/images/_w/warranty/family-kitchen-hero-640.webp",
+    "828": "/images/_w/warranty/family-kitchen-hero-828.webp",
+    "1080": "/images/_w/warranty/family-kitchen-hero-1080.webp",
+    "1290": "/images/_w/warranty/family-kitchen-hero-1290.webp",
+    "1920": "/images/_w/warranty/family-kitchen-hero-1920.webp",
+    "2560": "/images/_w/warranty/family-kitchen-hero-2560.webp",
+    "3200": "/images/warranty/family-kitchen-hero.webp"
   }
 }

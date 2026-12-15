@@ -171,6 +171,9 @@ const STATIC_PAGES: { path: string; since: string; content?: ContentKey }[] = [
   { path: "/learn/maintenance-exotic", since: "2026-09-12" },
   { path: "/learn/maintenance-vanity", since: "2026-09-12" },
   { path: "/learn/warranty-quartz", since: "2026-11-28" },
+  // Register an installation or make a claim (owner, 2026-12-14).
+  { path: "/warranty", since: "2026-12-14" },
+  { path: "/warranty/registration", since: "2026-12-14" },
   // The applications hub; the pages under it are listed below.
   { path: "/applications", since: "2026-09-12" },
   // The store. Which products it shelves is set in data/store.ts, so

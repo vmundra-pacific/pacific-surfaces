@@ -310,6 +310,28 @@ export default function PrivacyPolicyPage() {
             without human intervention.
           </p>
 
+          {/* 4A. Warranty (owner, 2026-12-14: clause M of the programme) */}
+          <h2
+            id="warranty"
+            className="text-2xl font-light tracking-tight text-white mt-12 mb-4 scroll-mt-28"
+          >
+            4A. Warranty Registrations and Claims
+          </h2>
+          <p className="mb-4">
+            When you register an installation or make a warranty claim at
+            /warranty, the Company collects your name, contact details, the
+            address of the installation, details of the product, dealer and
+            fabricator, your invoice and, for a claim, your photographs and
+            description of the problem. These details and files are used only to
+            administer the Pacific Warranty Programme: to verify cover, to
+            assess, inspect and decide claims, and to contact you about them
+            (performance of a contract, GDPR Article 6(1)(b)). They are kept in
+            the Company&apos;s private systems, are seen only by the staff who
+            handle warranties, and may be shared with the dealer or distributor
+            who sold the product and with agents who inspect it on the
+            Company&apos;s behalf. They are not used for marketing.
+          </p>
+
           {/* 5. Visualizer */}
           <h2 className="text-2xl font-light tracking-tight text-white mt-12 mb-4">
             5. Visualizer Feature: User-Generated Imagery

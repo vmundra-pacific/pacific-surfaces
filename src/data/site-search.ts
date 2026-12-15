@@ -204,6 +204,12 @@ const STATIC: SitePage[] = [
     keywords: "warranty guarantee quartz",
   },
   {
+    name: "Register your warranty or make a claim",
+    href: "/warranty",
+    group: "Learn",
+    keywords: "warranty register registration claim defect guarantee invoice",
+  },
+  {
     name: "What is Eclipse?",
     href: "/learn/what-is-eclipse",
     group: "Learn",

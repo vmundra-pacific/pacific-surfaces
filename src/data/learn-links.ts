@@ -23,7 +23,7 @@ export const LEARN_LINKS_BY_CATEGORY: Record<string, LearnLink[]> = {
       label: "Warranty",
       href: "/learn/warranty-quartz",
       description:
-        "Lifetime limited warranty on Pacific quartz residential installations, 10 years on Eclipse: what's covered and how to register.",
+        "Lifetime limited warranty on Pacific quartz, 10 years on Eclipse, for homes and commercial spaces: what's covered and how to register.",
     },
     {
       label: "What is Eclipse?",

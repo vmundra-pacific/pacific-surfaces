@@ -69,7 +69,15 @@ export type FormKind =
   | "where-to-buy-lead"
   | "job-application"
   | "newsletter"
-  | "grievance";
+  | "grievance"
+  | "warranty-registration"
+  | "warranty-claim";
+
+/** The doors that take files with the fields (multipart). */
+type UploadKind =
+  | "job-application"
+  | "warranty-registration"
+  | "warranty-claim";
 
 /** The customer doors. */
 export type CustomerAction = "sign-in" | "profile" | "grievances" | "grievance";
@@ -81,6 +89,13 @@ function formsSecret(): string | undefined {
 /** Are CMS_URL and CMS_FORMS_SECRET both set and usable? */
 export function cmsFormsConfigured(): boolean {
   return !("problem" in cmsBaseUrl()) && !!formsSecret();
+}
+
+/** The address of one entry of a CMS collection in its editor, or null. */
+export function cmsEntryUrl(collection: string, id: string): string | null {
+  const address = cmsBaseUrl();
+  if ("problem" in address) return null;
+  return `${address.base}/admin/collections/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`;
 }
 
 /** The address of one application in the CMS editor, or null. */
@@ -341,7 +356,7 @@ export type FormFields = Record<string, unknown>;
  * complaint that happens to hold the same number does not count.
  */
 export async function saveForm(
-  kind: Exclude<FormKind, "job-application" | "grievance">,
+  kind: Exclude<FormKind, UploadKind | "grievance">,
   fields: FormFields
 ): Promise<FormSaved>;
 export async function saveForm(
@@ -350,7 +365,7 @@ export async function saveForm(
   customerId: string
 ): Promise<GrievanceSaved>;
 export async function saveForm(
-  kind: Exclude<FormKind, "job-application">,
+  kind: Exclude<FormKind, UploadKind>,
   fields: FormFields,
   customerId?: string
 ): Promise<GrievanceSaved> {
@@ -472,6 +487,19 @@ export function jobApplicationBody(
   resume: FormFile,
   portfolio: FormFile | null
 ): Prepared {
+  const files: [string, FormFile][] = [["resume", resume]];
+  if (portfolio) files.push(["portfolio", portfolio]);
+  return multipartBody(fields, files);
+}
+
+/**
+ * A multipart body: a text part `fields` (JSON), then each file as its
+ * own part, in order. Several parts may share a name (a claim's photos).
+ */
+function multipartBody(
+  fields: FormFields,
+  files: readonly (readonly [string, FormFile])[]
+): Prepared {
   const boundary = randomBoundary();
   const parts: Uint8Array[] = [
     encoder.encode(
@@ -487,8 +515,7 @@ export function jobApplicationBody(
       encoder.encode("\r\n")
     );
   };
-  addFile("resume", resume);
-  if (portfolio) addFile("portfolio", portfolio);
+  for (const [name, file] of files) addFile(name, file);
   parts.push(encoder.encode(`--${boundary}--\r\n`));
   return {
     body: concat(parts),
@@ -512,6 +539,33 @@ export async function saveJobApplication(
     "/api/forms/job-application",
     door,
     jobApplicationBody(fields, resume, portfolio),
+    UPLOAD_TIMEOUT_MS
+  );
+  return readSaved(door, answer);
+}
+
+/**
+ * Saves one warranty registration or claim with its files: the invoice
+ * (part `invoice`) and, for a claim, the photos (parts `photos`). The
+ * website makes the entry's number, so a second try of the same request
+ * carries the same number: the CMS then answers "duplicate" with the
+ * entry the first try saved, and keeps nothing new.
+ */
+export async function saveWarranty(
+  kind: "warranty-registration" | "warranty-claim",
+  fields: FormFields,
+  invoice: FormFile,
+  photos: readonly FormFile[] = []
+): Promise<FormSaved> {
+  const door = `forms/${kind}`;
+  const files: [string, FormFile][] = [
+    ["invoice", invoice],
+    ...photos.map((photo): [string, FormFile] => ["photos", photo]),
+  ];
+  const answer = await postSigned(
+    `/api/forms/${kind}`,
+    door,
+    multipartBody(fields, files),
     UPLOAD_TIMEOUT_MS
   );
   return readSaved(door, answer);

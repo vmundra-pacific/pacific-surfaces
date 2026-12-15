@@ -1,0 +1,69 @@
+/* TRIAL (owner, 2026-12-14): the warranty page set the way cosentino.com
+   sets its type. Their font is Diagramm (HarmlessType, sold on
+   YouWorkForThem); until we hold a webfont licence, Albert Sans stands in.
+   Once licensed: put the woff2 files in public/fonts/diagramm and swap the
+   next/font call in page.tsx for next/font/local; these rules stay as they are.
+   Scoped to [data-font-trial]; the selector outranks the site-wide
+   Hubot Sans rule in app/bw-temp.css. Delete this file and the attribute
+   to undo, or move the rules to bw-temp.css to roll it out everywhere.
+
+   Cosentino's measurements (en-id home, 1920px wide):
+   home h2 52.5px / 300 / uppercase; warranty page h1 48px / 500,
+   sentence case (this page follows the warranty page).
+   eyebrow above it 21px / 400 / line-height 1.5
+   large category links 98px / 200 / uppercase / line-height 0.73
+   nav 12px / 400. Text colour #212529. */
+
+html body [data-font-trial],
+html body [data-font-trial] * {
+  font-family:
+    var(--font-trial), "Albert Sans", "Helvetica Neue", Arial, sans-serif !important;
+  font-variation-settings: normal !important;
+}
+
+/* Titles as on cosentino.com/silestone/warranty (owner, 2026-12-14):
+   sentence case, Medium, set close (their h1 48px/500, h2 28-32px/500). */
+html body [data-font-trial] h1,
+html body [data-font-trial] h2 {
+  font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.15 !important;
+  text-transform: none;
+}
+
+/* Sub-heads: Medium, as their "Residential Warranty Standard". */
+html body [data-font-trial] h3 {
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+}
+
+/* Big lead lines and display words: Light. */
+html body [data-font-trial] p.font-light {
+  font-weight: 300;
+  letter-spacing: 0 !important;
+}
+
+/* Running copy, lists and small text: Regular at 1.5, like their eyebrow. */
+html body [data-font-trial] p.text-sm,
+html body [data-font-trial] p.text-base,
+html body [data-font-trial] li {
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* The campaign hero keeps its own look: Light capitals, set solid
+   (owner, 2026-12-14: "keep our existing hero section"). */
+html body [data-font-trial] [data-warranty-hero] h1,
+html body [data-font-trial] [data-warranty-hero] h2 {
+  font-weight: 300 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.04 !important;
+  text-transform: uppercase;
+}
+
+/* /warranty/registration: the page tint, as Cosentino tints its
+   registration page (theirs is peach; ours is Pacific light). Set here
+   because app/bw-temp.css maps the #DAE1E8 utility to white. */
+html body [data-font-trial] [data-warranty-tint] {
+  background-color: #dae1e8 !important;
+}

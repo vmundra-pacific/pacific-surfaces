@@ -144,6 +144,7 @@ const BODY = [
   link("Quartz care and maintenance", "/learn/maintenance-quartz"),
   link("Granite care and maintenance", "/learn/maintenance-granites"),
   link("Quartz warranty", "/learn/warranty-quartz"),
+  link("Register a warranty or make a claim", "/warranty"),
   link("Resources", "/resources", "spec sheets, brochures and care guides"),
   "",
   "## Professionals",

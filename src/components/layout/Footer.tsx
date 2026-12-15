@@ -153,6 +153,8 @@ const footerLinks = {
     { name: "Resources", href: "/resources" },
     { name: "Visualizer", href: "/visualize" },
     { name: "FAQs", href: "/faqs" },
+    // The warranty forms (owner, 2026-12-14).
+    { name: "Warranty", href: "/warranty" },
     // Privacy Policy lives at /privacy — required by Meta Ads,
     // Google Ads, and GDPR/CCPA disclosure obligations. Terms of
     // Service still pending; add `/terms` here when it exists.

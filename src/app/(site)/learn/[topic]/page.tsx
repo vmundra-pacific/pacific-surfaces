@@ -47,6 +47,9 @@ const SPACE_CTA: Record<string, { href: string; label: string }> = {
  * about rather than to the generic /products catalogue.
  */
 function deriveCta(topic: string): { href: string; label: string } {
+  // A warranty guide leads to the warranty forms (owner, 2026-12-14).
+  if (topic.startsWith("warranty-"))
+    return { href: "/warranty", label: "Register or make a claim" };
   for (const prefix of ["what-is-", "maintenance-", "warranty-"]) {
     if (topic.startsWith(prefix)) {
       const slug = topic.slice(prefix.length);
@@ -646,34 +649,37 @@ const TOPIC_COPY: Record<string, TopicCopy> = {
   "warranty-quartz": {
     title: "Warranty · Quartz",
     eyebrow: "Coverage · Quartz",
+    // Matches the Pacific Warranty Programme (owner's PDF, 2026-12-14):
+    // homes and commercial alike, original owner only, register online
+    // at /warranty.
     description:
-      "Pacific quartz residential installations are covered against manufacturing defects: a lifetime limited warranty on the Aurora, Nebula, Kosmic, Celestia, Luminara and Solid series, and a 10-year limited warranty on Eclipse.",
+      "Pacific quartz is covered against manufacturing defects: a lifetime limited warranty on the Aurora, Nebula, Kosmic, Celestia, Luminara and Solids collections, and a 10-year limited warranty on Eclipse, in homes and commercial spaces alike.",
     // Search results show about 160 characters (re-audit 2026-11-28).
     metaDescription:
-      "Pacific quartz in homes: a lifetime limited warranty on Aurora, Nebula, Kosmic, Celestia, Luminara and Solid; 10 years on Eclipse.",
+      "Pacific quartz: a lifetime limited warranty on Aurora, Nebula, Kosmic, Celestia, Luminara and Solids; 10 years on Eclipse. Register online.",
     body: [
       {
         heading: "What's covered",
         content:
-          "The Pacific quartz warranty covers manufacturing defects in the slab — material flaws, structural inconsistencies, or finish issues that originate at production. On the Aurora, Nebula, Kosmic, Celestia, Luminara and Solid series, coverage applies for the full lifetime of the original residential installation; on Eclipse it runs for 10 years. Coverage is transferable to subsequent owners of the property at the time of resale. Commercial installations carry their own bespoke coverage — contact your Pacific dealer for details.",
+          "The Pacific Warranty Programme covers manufacturing defects in the slab: cracks, delamination or fissures that do not come from an outside force, resin or binder failure under normal indoor use, and surface flaws that could not be seen before fabrication. The Aurora, Nebula, Kosmic, Celestia, Luminara and Solids collections carry a lifetime limited warranty, for the lifetime of the installation; Eclipse carries a 10-year limited warranty, indoors, not walked on and out of direct sun. It applies to installations from 1 December 2026, in any country, in homes and commercial spaces on the same terms. It covers the first owner of the property where it was installed and is not transferable.",
         imageLabel: "Quartz slab inspection",
       },
       {
         heading: "What's not covered",
         content:
-          "Damage from impact, abrasion, extreme heat, acidic or alkaline chemicals, or improper installation falls outside the warranty. Care that ignores Pacific's published maintenance guidance — abrasive cleaners, no trivet for cast iron, prolonged contact with paint stripper — will void coverage on the affected area. Normal wear on edge profiles or finishes used in commercial settings beyond their specified application also falls outside.",
+          "Outdoor use, floors, stairs and other uses the surface is not made for; heat damage from hot pans or appliances; chips, scratches and everyday marks; damage from bleach, acetone, oven or drain cleaner and other unapproved chemicals; fabrication and installation work such as seams, adhesives, cut-outs and support; and natural variation in colour and veining between slabs. Removing the product label from the back of a slab voids the warranty.",
         imageLabel: "Excluded damage",
       },
       {
         heading: "Registering your installation",
         content:
-          "Register your installation within 60 days of fabrication completion to activate coverage. Registration links the slab's batch number to the property's owner of record, simplifying any future claim process. Registration is free; your Pacific-certified fabricator handles the paperwork on your behalf or you can register directly through the Pacific dealer network.",
+          "Register within 60 days of installation at pacific-surfaces.com/warranty, or through your dealer, with your invoice, the design name, the slab batch number and the fabricator's name. You will receive a registration number by email. If you have not registered, a claim is still honoured when you show your original invoice naming you, the dealer and the design.",
         imageLabel: "Registration handover",
       },
       {
         heading: "Claims process",
         content:
-          "If you suspect a manufacturing defect, contact your installing fabricator first — most issues are resolved on-site with minor adjustment. If a claim escalates, the fabricator coordinates with Pacific's quality team for inspection. Approved claims result in slab replacement, refinishing, or refund depending on severity, at Pacific's discretion.",
+          "Report a suspected defect within 30 days of noticing it, to your dealer or through the claim form at pacific-surfaces.com/warranty, with your invoice, the batch number and at least four photos. Stop using the area if the damage could spread, and do not repair it. Pacific acknowledges a claim within 5 working days, inspects within 15 working days, gives a written decision within 10 working days of the inspection and completes the remedy (repair, replacement material or a refund of the affected piece) within 60 days.",
         imageLabel: "Inspection process",
       },
     ],
