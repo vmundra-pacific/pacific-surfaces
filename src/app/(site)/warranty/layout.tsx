@@ -1,12 +1,23 @@
-import { Albert_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./type-trial.css";
 
 // TRIAL: Cosentino-style type on the warranty pages only (see
 // type-trial.css). Albert Sans stands in for Diagramm until we license it.
-const trialFont = Albert_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
+// Self-hosted (SIL Open Font License, variable 100-900, latin): the Google
+// fetch at build time failed on Vercel on 2026-12-15 and broke the deploy.
+const trialFont = localFont({
+  src: [
+    {
+      path: "./fonts/AlbertSans-Latin.woff2",
+      weight: "100 900",
+      style: "normal",
+    },
+    {
+      path: "./fonts/AlbertSans-Latin-Italic.woff2",
+      weight: "100 900",
+      style: "italic",
+    },
+  ],
   variable: "--font-trial",
   display: "swap",
 });
