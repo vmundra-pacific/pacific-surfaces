@@ -23,6 +23,7 @@ import {
   useScreen,
 } from "./invigilation";
 import { useFaceWatch } from "./face";
+import { Watermark } from "./watermark";
 
 /**
  * The test itself: one section open at a time, one question on screen,
@@ -482,7 +483,12 @@ export function TestRunner({
 
         {/* The question on screen. */}
         {question && (
-          <div role="group" aria-label={`Question ${current + 1}`}>
+          <div
+            role="group"
+            aria-label={`Question ${current + 1}`}
+            className="relative"
+          >
+            <Watermark />
             <p className={EYEBROW}>
               Question{" "}
               <span className="tabular-nums">

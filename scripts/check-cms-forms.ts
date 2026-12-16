@@ -1990,6 +1990,22 @@ async function checkHiringTest(): Promise<void> {
         shownBy("src/components/assessment/TestRunner.tsx")
       )
   );
+  const watermark = await import("../src/components/assessment/watermark");
+  const watermarkSource = shownBy("src/components/assessment/watermark.tsx");
+  check(
+    "every question carries the watermark: faint, taking no clicks, and not read out by a screen reader",
+    /role="group"\s+aria-label=\{`Question \$\{current \+ 1\}`\}\s+className="relative"\s*>\s*<Watermark \/>/.test(
+      shownBy("src/components/assessment/TestRunner.tsx")
+    ) &&
+      watermark.WATERMARK_LINES.length === 3 &&
+      watermark.WATERMARK_LINES.every((line) =>
+        /^[A-Z][a-z ,]+\.$/.test(line)
+      ) &&
+      watermark.WATERMARK_STRENGTH >= 0.03 &&
+      watermark.WATERMARK_STRENGTH <= 0.12 &&
+      /aria-hidden="true"/.test(watermarkSource) &&
+      /pointer-events-none/.test(watermarkSource)
+  );
   check(
     "the face is looked for on the candidate's own computer: its files come from this site only",
     /const FILES = "\/face";/.test(faceCheck) &&
